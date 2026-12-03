@@ -1,0 +1,6 @@
+/* Applied only while toHaveScreenshot captures (stylePath). */
+
+/* The video frame, buffer bar and native controls differ per run. Hidden rather than masked:
+   a mask paints over everything in the element's box, including the overlays drawn on the video.
+   opacity keeps the layout, so the overlays stay where they are. */
+video { opacity: 0; }

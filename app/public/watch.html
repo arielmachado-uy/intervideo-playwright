@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Watch · Intervideo</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header class="topbar"></header>
+  <main>
+    <h1 id="event-title">Demo event</h1>
+
+    <p class="live-banner" role="timer" id="live-banner">Loading schedule…</p>
+
+    <div class="player">
+      <video id="video" controls preload="metadata" src="/assets/sample.webm"></video>
+      <p class="video-error hidden" role="alert" id="video-error">Video unavailable</p>
+
+      <!-- Intentionally has no accessible name: practice for getByTestId. -->
+      <div class="viewers">👁 <span data-testid="viewer-count">0</span></div>
+
+      <section class="overlay poll" aria-label="Poll">
+        <div id="poll-body"><p>Loading poll…</p></div>
+      </section>
+
+      <!-- Filled from GET /api/ads: shows the latest ad whose showAt the video has reached. -->
+      <aside class="overlay shop hidden" aria-label="Shop this look" id="shop">
+        <h2>Shop this look</h2>
+        <p id="shop-product"></p>
+        <a id="shop-link" target="_blank" rel="noopener noreferrer">Buy now</a>
+      </aside>
+    </div>
+  </main>
+  <script src="/js/common.js"></script>
+  <script src="/js/watch.js"></script>
+</body>
+</html>

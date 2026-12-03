@@ -1,0 +1,12 @@
+node_modules/
+.auth/
+test-results/
+playwright-report/
+blob-report/
+ci-report/
+playwright/.cache/
+.env
+
+# Editor: keep personal settings out, share recommended extensions
+.vscode/*
+!.vscode/extensions.json

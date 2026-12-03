@@ -1,0 +1,64 @@
+name: Playwright tests
+
+on:
+  pull_request:
+    branches: [main, develop]
+  push:
+    branches: [main, develop]
+  workflow_dispatch:
+
+# A new push to the same branch cancels the outdated run.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  typecheck:
+    name: Type check
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      # Playwright strips types without checking them, so tsc is the only type gate.
+      # The CI config leaves out drills/: a half-done exercise must not block the pipeline.
+      - run: npm run typecheck:ci
+
+  test:
+    name: E2E and API tests
+    needs: typecheck
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      VIEWER_EMAIL: ${{ secrets.VIEWER_EMAIL }}
+      VIEWER_PASSWORD: ${{ secrets.VIEWER_PASSWORD }}
+      ADMIN_EMAIL: ${{ secrets.ADMIN_EMAIL }}
+      ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      # Only the browsers the default projects use: bundled Chromium (setup project)
+      # and branded Chrome (chromium project, channel: 'chrome').
+      - run: npx playwright install --with-deps chromium chrome
+      # CI=true is set by GitHub: forbidOnly, retries and a fresh webServer apply.
+      - run: npx playwright test
+      # !cancelled() keeps the report when tests fail, which is when it is needed.
+      # Only the HTML report: it already embeds the traces of failed tests, and on a
+      # public repo the raw test-results/ (cookies, request bodies) should not be published.
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 7

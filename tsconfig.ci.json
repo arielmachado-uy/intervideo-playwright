@@ -1,0 +1,6 @@
+{
+  // CI type check: same options, without drills/, so an unfinished exercise never blocks the pipeline.
+  // Locally, `npm run typecheck` still checks drills so the editor and tsc agree.
+  "extends": "./tsconfig.json",
+  "include": ["tests/**/*.ts", "playwright.config.ts"]
+}

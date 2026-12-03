@@ -1,0 +1,31 @@
+{
+  "name": "intervideo-playwright",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Practice project: mini interactive-video app + Playwright framework",
+  "scripts": {
+    "app": "node --env-file-if-exists=.env app/server.js",
+    "app:bugs": "BUGS=duplicate-vote-button,slow-votes,stale-results,cookie-banner node --env-file-if-exists=.env app/server.js",
+    "app:stop": "pids=$(lsof -ti tcp:${PORT:-3000} -sTCP:LISTEN); if [ -n \"$pids\" ]; then kill $pids && echo \"Stopped app on port ${PORT:-3000} (pid $pids)\"; else echo \"Nothing listening on port ${PORT:-3000}\"; fi",
+    "make:video": "node app/scripts/make-sample-video.mjs",
+    "test": "playwright test",
+    "test:ui": "playwright test --ui",
+    "test:smoke": "playwright test --grep @smoke",
+    "drill": "DRILLS=1 playwright test --project=drills",
+    "drill:ui": "DRILLS=1 playwright test --ui",
+    "report": "playwright show-report",
+    "typecheck": "tsc -p .",
+    "typecheck:ci": "tsc -p tsconfig.ci.json"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.1",
+    "@types/node": "^26.6.11",
+    "mediabunny": "^1.66.5",
+    "typescript": "^7.0.2",
+    "zod": "^4.6.7"
+  },
+  "dependencies": {
+    "express": "^5.3.0",
+    "ws": "^8.23.1"
+  }
+}

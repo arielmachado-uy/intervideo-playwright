@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Admin · Intervideo</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header class="topbar"></header>
+  <main>
+    <h1>Admin</h1>
+
+    <section class="panel" aria-labelledby="create-heading">
+      <h2 id="create-heading">Create poll</h2>
+      <form id="create-form" novalidate>
+        <label for="event-id">Event ID</label>
+        <input id="event-id" name="eventId" value="demo">
+        <label for="question">Question</label>
+        <input id="question" name="question">
+        <div id="options"></div>
+        <p role="alert" id="create-error" class="hidden"></p>
+        <div class="actions">
+          <button type="button" id="add-option">Add option</button>
+          <button type="submit" class="primary">Create poll</button>
+        </div>
+      </form>
+    </section>
+
+    <section class="panel" aria-labelledby="list-heading">
+      <h2 id="list-heading">Polls</h2>
+      <p id="list-empty" class="hidden">No polls yet</p>
+      <ul class="poll-list" aria-labelledby="list-heading" id="poll-list"></ul>
+      <p role="alert" id="list-error" class="hidden"></p>
+    </section>
+
+    <section class="panel" aria-labelledby="ad-create-heading">
+      <h2 id="ad-create-heading">Create shopping ad</h2>
+      <form id="ad-form" novalidate>
+        <label for="ad-event-id">Event ID</label>
+        <input id="ad-event-id" name="eventId" value="demo">
+        <label for="ad-product">Product</label>
+        <input id="ad-product" name="product">
+        <label for="ad-price">Price (USD)</label>
+        <input id="ad-price" name="price" type="number" min="0.01" step="0.01">
+        <label for="ad-url">Link</label>
+        <input id="ad-url" name="url" type="url" placeholder="https://">
+        <label for="ad-show-at">Show at (seconds)</label>
+        <input id="ad-show-at" name="showAt" type="number" min="0" step="any" value="0">
+        <p role="alert" id="ad-create-error" class="hidden"></p>
+        <div class="actions">
+          <button type="submit" class="primary">Create ad</button>
+        </div>
+      </form>
+    </section>
+
+    <section class="panel" aria-labelledby="ads-heading">
+      <h2 id="ads-heading">Shopping ads</h2>
+      <p id="ads-empty" class="hidden">No ads yet</p>
+      <ul class="poll-list" aria-labelledby="ads-heading" id="ad-list"></ul>
+      <p role="alert" id="ad-list-error" class="hidden"></p>
+    </section>
+  </main>
+  <script src="/js/common.js"></script>
+  <script src="/js/admin.js"></script>
+</body>
+</html>
