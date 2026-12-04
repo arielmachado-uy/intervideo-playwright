@@ -66,7 +66,6 @@ There is no sign-up: only these two work. Anything else returns "Invalid email o
 │   ├── api/                  ← polls.spec.ts, ads.spec.ts (@api): own project, no browser
 │   ├── realtime/             ← poll-overlay-ws.spec.ts (@realtime): routeWebSocket
 │   └── video/                ← countdown (page.clock), playback, shop-this-look (seek), watch-visual (screenshot)
-├── drills/                   ← exercises with TODOs (01-locators); run with npm run drill
 ├── playwright.config.ts
 ├── tsconfig.json
 ├── .env.example              ← committed; .env is not
@@ -284,7 +283,7 @@ Why `expect.poll`: `readyState` is not a locator, so there is no web-first asser
 
 ### Best practices kept apart from project conventions
 
-General Playwright rules live in [.claude/rules/playwright.md](.claude/rules/playwright.md), and [CLAUDE.md](CLAUDE.md) only keeps what is specific to this repo (tags, roles, drills). The rules file is the baseline for this framework and the next ones: a new repo copies it and writes a short CLAUDE.md.
+General Playwright rules live in [.claude/rules/playwright.md](.claude/rules/playwright.md), and [CLAUDE.md](CLAUDE.md) only keeps what is specific to this repo (tags, roles, injectable bugs). The rules file is the baseline for this framework and the next ones: a new repo copies it and writes a short CLAUDE.md.
 
 | Decision | Discarded alternative and why |
 |---|---|
@@ -299,7 +298,7 @@ Runs on PRs and pushes to `main` and `develop`, and manually through `workflow_d
 | Decision | Discarded alternative and why |
 |---|---|
 | **`typecheck` job before `test`** | Playwright strips types without checking them, so a type error would go unnoticed. Failing in 10 s beats failing after installing browsers |
-| **CI checks types with [tsconfig.ci.json](tsconfig.ci.json), without `drills/`** | With the full `tsconfig.json`, a half-done drill would block the pipeline. Locally `npm run typecheck` still includes them |
+| **CI runs the same `npm run typecheck` as local** | A separate CI-only config drifts: the editor and the pipeline would disagree on what compiles |
 | **`playwright install --with-deps chromium chrome`** | Installing all three browsers costs minutes on every run. Setup uses Chromium and the `chromium` project uses Chrome (`channel: 'chrome'`) |
 | **Artifact with `if: ${{ !cancelled() }}`** | With the default `success()`, the report and traces are lost exactly when tests fail |
 | **Only `playwright-report/`, 7 days** | Traces contain cookies and request bodies, and the repo is public. The HTML report already includes the traces of failing tests, so uploading `test-results/` too published the same thing twice |

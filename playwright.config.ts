@@ -6,8 +6,6 @@ const BASE_URL = `http://localhost:${PORT}`;
 const isCI = !!process.env.CI;
 // Firefox and WebKit are opt-in: ALL_BROWSERS=1 npx playwright test
 const allBrowsers = !!process.env.ALL_BROWSERS;
-// Drills are opt-in so a half-done exercise never breaks the main suite: npm run drill
-const drills = !!process.env.DRILLS;
 // With BUGS set we must start our own server: reusing a healthy one would silently ignore BUGS.
 const reuseExistingServer = !isCI && !process.env.BUGS;
 // API specs run only in the browserless `api` project; every browser project must skip them.
@@ -72,16 +70,6 @@ export default defineConfig({
             name: 'webkit',
             testIgnore: API_SPECS,
             use: { ...devices['Desktop Safari'], storageState: storageState.viewer },
-            dependencies: ['setup'],
-          },
-        ]
-      : []),
-    ...(drills
-      ? [
-          {
-            name: 'drills',
-            testDir: './drills',
-            use: { ...devices['Desktop Chrome'], channel: 'chrome' as const, storageState: storageState.viewer },
             dependencies: ['setup'],
           },
         ]

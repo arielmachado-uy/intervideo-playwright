@@ -28,8 +28,7 @@ jobs:
           cache: npm
       - run: npm ci
       # Playwright strips types without checking them, so tsc is the only type gate.
-      # The CI config leaves out drills/: a half-done exercise must not block the pipeline.
-      - run: npm run typecheck:ci
+      - run: npm run typecheck
 
   test:
     name: E2E and API tests
