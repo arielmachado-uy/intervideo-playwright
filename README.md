@@ -1,5 +1,7 @@
 # Intervideo Playwright
 
+<img width="1042" height="754" alt="image" src="https://github.com/user-attachments/assets/1109f1b4-b8ce-4129-aef0-abfa28fab9e7" />
+
 How to test **video and interactive live tools** with Playwright + TypeScript.
 
 The repo has two parts:
