@@ -30,7 +30,7 @@ export default defineConfig({
   },
 
   webServer: {
-    command: 'npm run app',
+    command: 'npm run app:serve',
     url: `${BASE_URL}/login`,
     reuseExistingServer,
     stdout: 'pipe',

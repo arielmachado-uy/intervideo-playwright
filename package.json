@@ -4,8 +4,9 @@
   "private": true,
   "description": "Playwright + TypeScript framework for testing video and interactive live tools",
   "scripts": {
-    "app": "node --env-file-if-exists=.env app/server.js",
-    "app:bugs": "BUGS=duplicate-vote-button,slow-votes,stale-results,cookie-banner node --env-file-if-exists=.env app/server.js",
+    "app": "OPEN_BROWSER=1 npm run app:serve",
+    "app:bugs": "BUGS=duplicate-vote-button,slow-votes,stale-results,cookie-banner OPEN_BROWSER=1 npm run app:serve",
+    "app:serve": "node --env-file-if-exists=.env app/server.js",
     "app:stop": "pids=$(lsof -ti tcp:${PORT:-3000} -sTCP:LISTEN); if [ -n \"$pids\" ]; then kill $pids && echo \"Stopped app on port ${PORT:-3000} (pid $pids)\"; else echo \"Nothing listening on port ${PORT:-3000}\"; fi",
     "make:video": "node app/scripts/make-sample-video.mjs",
     "test": "playwright test",

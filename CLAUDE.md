@@ -30,7 +30,8 @@ Specific to this repo:
 
 ## Commands
 
-- `npm run app`: starts the app on http://localhost:3000
+- `npm run app`: starts the app on http://localhost:3000 and opens it in the browser
+- `npm run app:serve`: starts the app without opening a browser (what `webServer` runs)
 - `npx playwright test`: runs everything (the config starts the app through `webServer`)
 - `npx playwright test --ui`: UI mode
 - `npx playwright test --grep @smoke`
