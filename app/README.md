@@ -4,7 +4,8 @@ Tiny interactive-video app: Express + `ws`, vanilla HTML/JS, in-memory data.
 
 ```bash
 cp .env.example .env   # once
-npm run app            # http://localhost:3000
+npm run app            # http://localhost:3000, opens it in the default browser
+npm run app:serve      # server only, no browser (used by Playwright's webServer)
 npm run app:bugs       # same app with some injected bugs
 npm run make:video     # regenerates public/assets/sample.webm (needs Playwright's Chromium)
 ```

@@ -2,6 +2,7 @@
 const http = require('node:http');
 const path = require('node:path');
 const crypto = require('node:crypto');
+const { spawn } = require('node:child_process');
 const express = require('express');
 const config = require('./src/config');
 const store = require('./src/store');
@@ -159,4 +160,17 @@ server.listen(config.PORT, () => {
   console.log(`[intervideo] http://localhost:${config.PORT}`);
   console.log(`[intervideo] live at ${config.LIVE_AT.toISOString()}`);
   console.log(`[intervideo] bugs: ${config.activeBugs.join(', ') || 'none'}`);
+  if (process.env.OPEN_BROWSER === '1') openBrowser(`http://localhost:${config.PORT}`);
 });
+
+// Opens the UI in the default browser. Only `npm run app` sets OPEN_BROWSER;
+// Playwright's webServer and CI use `npm run app:serve`, which never opens one.
+function openBrowser(url) {
+  const [cmd, args] =
+    process.platform === 'darwin' ? ['open', [url]]
+    : process.platform === 'win32' ? ['cmd', ['/c', 'start', '', url]]
+    : ['xdg-open', [url]];
+  const child = spawn(cmd, args, { stdio: 'ignore', detached: true });
+  child.on('error', () => console.log(`[intervideo] could not open a browser; go to ${url}`));
+  child.unref();
+}

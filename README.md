@@ -22,7 +22,8 @@ npm install
 cp .env.example .env          # test user credentials
 npx playwright install chromium firefox webkit   # stable Google Chrome must already be installed
 
-npm run app                   # app on http://localhost:3000
+npm run app                   # app on http://localhost:3000, opens it in the browser
+npm run app:serve             # same app, server only (what Playwright and CI use)
 npm test                      # full suite (starts the app if it is not running)
 npm run test:smoke            # @smoke only
 npm run test:ui               # UI mode
@@ -66,7 +67,6 @@ There is no sign-up: only these two work. Anything else returns "Invalid email o
 │   ├── api/                  ← polls.spec.ts, ads.spec.ts (@api): own project, no browser
 │   ├── realtime/             ← poll-overlay-ws.spec.ts (@realtime): routeWebSocket
 │   └── video/                ← countdown (page.clock), playback, shop-this-look (seek), watch-visual (screenshot)
-├── drills/                   ← exercises with TODOs (01-locators); run with npm run drill
 ├── playwright.config.ts
 ├── tsconfig.json
 ├── .env.example              ← committed; .env is not
@@ -223,6 +223,7 @@ Use incognito because there is one session cookie per browser: signing in as one
 |---|---|
 | **`channel: 'chrome'`**: real Google Chrome, not Playwright's Chromium | Chromium lacks **proprietary codecs** (H.264/AAC) and Widevine (DRM). On a video platform you could be testing a browser nobody uses. Our VP8 webm plays in both, but an MP4/HLS stream would not |
 | **`webServer`** with `reuseExistingServer: !CI` | Starting the app by hand gets forgotten, and in CI there's nobody to do it. Locally it reuses a running app; in CI it always starts a clean one |
+| **`npm run app` opens the browser; `webServer` runs `npm run app:serve`** | Opening the UI saves a step when exploring by hand, but doing it from the script Playwright runs would pop a window on every test run and try to open one in CI. Discarded: one script with a `CI` check (local `npm test` would still open it) |
 | **`retries` and `forbidOnly` only in CI** | Retrying locally hides flakiness. `forbidOnly` stops a forgotten `test.only` from passing CI by running a single test |
 | **`trace: 'on-first-retry'`** | `'on'` is expensive. With no local retries it never records locally: to debug locally, use `--trace on` or UI mode |
 | **`list` + `html` reporters (`open: 'never'`), plus `github` in CI** | `html` alone shows no progress in the terminal and hangs in CI trying to open a browser. `github` turns each failure into an annotation on the PR line |
@@ -284,7 +285,7 @@ Why `expect.poll`: `readyState` is not a locator, so there is no web-first asser
 
 ### Best practices kept apart from project conventions
 
-General Playwright rules live in [.claude/rules/playwright.md](.claude/rules/playwright.md), and [CLAUDE.md](CLAUDE.md) only keeps what is specific to this repo (tags, roles, drills). The rules file is the baseline for this framework and the next ones: a new repo copies it and writes a short CLAUDE.md.
+General Playwright rules live in [.claude/rules/playwright.md](.claude/rules/playwright.md), and [CLAUDE.md](CLAUDE.md) only keeps what is specific to this repo (tags, roles, injectable bugs). The rules file is the baseline for this framework and the next ones: a new repo copies it and writes a short CLAUDE.md.
 
 | Decision | Discarded alternative and why |
 |---|---|
@@ -299,7 +300,7 @@ Runs on PRs and pushes to `main` and `develop`, and manually through `workflow_d
 | Decision | Discarded alternative and why |
 |---|---|
 | **`typecheck` job before `test`** | Playwright strips types without checking them, so a type error would go unnoticed. Failing in 10 s beats failing after installing browsers |
-| **CI checks types with [tsconfig.ci.json](tsconfig.ci.json), without `drills/`** | With the full `tsconfig.json`, a half-done drill would block the pipeline. Locally `npm run typecheck` still includes them |
+| **CI runs the same `npm run typecheck` as local** | A separate CI-only config drifts: the editor and the pipeline would disagree on what compiles |
 | **`playwright install --with-deps chromium chrome`** | Installing all three browsers costs minutes on every run. Setup uses Chromium and the `chromium` project uses Chrome (`channel: 'chrome'`) |
 | **Artifact with `if: ${{ !cancelled() }}`** | With the default `success()`, the report and traces are lost exactly when tests fail |
 | **Only `playwright-report/`, 7 days** | Traces contain cookies and request bodies, and the repo is public. The HTML report already includes the traces of failing tests, so uploading `test-results/` too published the same thing twice |

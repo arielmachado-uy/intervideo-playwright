@@ -18,7 +18,6 @@ Specific to this repo:
 - Tags: `@smoke`, `@api`, `@realtime`, `@video`.
 - `test.step` for steps with business meaning (voting, starting a poll).
 - Two roles with their own `storageState`: `viewer` (default for the projects) and `admin`.
-- Drills live in `drills/` and run only with `DRILLS=1`, so a half-done exercise never breaks the main suite.
 - Firefox and WebKit are opt-in with `ALL_BROWSERS=1`.
 - Code, test names, comments, commits and docs are in English.
 - When a topic is finished, update the "Coverage and roadmap" table in `README.md` in the same change.
@@ -31,14 +30,13 @@ Specific to this repo:
 
 ## Commands
 
-- `npm run app`: starts the app on http://localhost:3000
+- `npm run app`: starts the app on http://localhost:3000 and opens it in the browser
+- `npm run app:serve`: starts the app without opening a browser (what `webServer` runs)
 - `npx playwright test`: runs everything (the config starts the app through `webServer`)
 - `npx playwright test --ui`: UI mode
 - `npx playwright test --grep @smoke`
 - `npx playwright show-report`
-- `npm run typecheck`: full type check, drills included
-- `npm run typecheck:ci`: what CI runs before the tests (without `drills/`)
-- `npm run drill`: runs the drills
+- `npm run typecheck`: type check with tsc (the same command CI runs)
 
 ## Injectable bugs
 
