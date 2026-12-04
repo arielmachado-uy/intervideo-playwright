@@ -115,8 +115,6 @@ Ignored: `node_modules/`, `.auth/`, `test-results/`, `playwright-report/`, `.env
 
 It only works once `playwright.config.ts` exists. Everything has a CLI equivalent, which is what runs in CI or on a machine without the editor: `npx playwright test --ui`, `npx playwright codegen`, `npx playwright show-trace`.
 
-> *"I use the VS Code extension for fast feedback — running single tests and picking locators — but everything I do there maps to the CLI, so it works the same in CI."*
-
 ---
 
 ## Phase 1: the app
@@ -191,8 +189,6 @@ Available: `duplicate-vote-button`, `slow-votes`, `double-vote`, `stale-results`
 - **`LIVE_AT`** defaults to start-up + 5 minutes, so each restart restarts the countdown. Tests read it from `GET /api/config`.
 - **Emails and passwords in `.env`.** Passwords because they are secrets; emails are not, but they **change per environment** (local, staging…). App and tests read the same source, so they can't drift. If a variable is missing, the app refuses to start: failing at start-up beats allowing sign-in with empty credentials.
 
-> *"Test accounts live in environment config, not in code — passwords because they're secrets, emails because they change per environment. The app and the tests read the same source, so they can't drift."*
-
 ### Test video without ffmpeg
 
 ffmpeg was not available, and the one bundled with Playwright is stripped down for recording test videos, so it doesn't help. The options were installing it with `brew` or generating the video without installing anything. The second won: [app/scripts/make-sample-video.mjs](app/scripts/make-sample-video.mjs) uses Playwright to open Chromium, draws color bars and a clock on a `<canvas>`, adds a 440 Hz tone with WebAudio and records it with `MediaRecorder`.
@@ -232,16 +228,12 @@ Use incognito because there is one session cookie per browser: signing in as one
 | **`testIdAttribute`** left as is (`data-testid`) | Only changed when the app uses another attribute (`data-qa`) |
 | **`.env` loaded in [tests/support/env.ts](tests/support/env.ts)** with `process.loadEnvFile()` | `dotenv` would be one more dependency. It loads in the module that uses it, so imports don't depend on order |
 
-> *"I run against branded Chrome, not bundled Chromium, because Chromium lacks proprietary codecs and DRM — for a video platform that's the difference between testing what users run and testing something else."*
-
 ### Sign-in: viewer through the UI, admin through the API ([tests/auth.setup.ts](tests/auth.setup.ts))
 
 - **Viewer through the UI**: real browser, form, click and **wait for the redirect** (`toHaveURL('/watch/demo')`) before saving the state. Saving earlier may miss the cookie. It also works as a smoke test of sign-in.
 - **Admin through the API**: `request.post('/api/login')`, no browser. **~46 ms vs ~270 ms**, and it doesn't depend on the HTML. This is the right default almost always: the sign-in UI is tested once, in its own test.
 - Both produce the same thing: a JSON file with the `sid` cookie, which tests load with `storageState`. The `chromium` project uses the viewer's by default.
 - With `--grep @smoke` the `setup` still runs: `dependencies` are honored even when filtering.
-
-> *"Auth happens once in a setup project and is reused via storageState. I log in through the UI once to cover the form, and through the API for other roles because it's faster and doesn't couple setup to the UI."*
 
 ### Page object + fixtures
 
@@ -277,8 +269,6 @@ Why `expect.poll`: `readyState` is not a locator, so there is no web-first asser
 | Expired session | "element(s) not found" on `video`: misleading | "viewer should stay on the watch page…", Received `/login?next=...` |
 | `BUGS=video-404` | **passed** (false positive) | "video metadata should load", Expected ≥ 1, Received 0 |
 
-> *"A smoke step should be a real gate: 'visible' only proves the element rendered, so I also assert the video's readyState with `expect.poll` — and I check the URL first with a custom message, so an expired session fails as an auth problem, not as a missing video."*
-
 ---
 
 ## Phase 3: best-practice baseline and CI
@@ -308,8 +298,6 @@ Runs on PRs and pushes to `main` and `develop`, and manually through `workflow_d
 | **`concurrency` with `cancel-in-progress`, `timeout-minutes`, `permissions: contents: read`** | Without these, a new push doesn't cancel the stale run, a hung browser burns hours and the token has more permissions than needed |
 | **No sharding or `merge-reports` for now** | With a suite this small, splitting across machines adds more start-up than it saves. Add it once the suite passes ~5 minutes |
 | **No browser cache** | Playwright doesn't recommend it: restoring the cache takes about as long as installing. `npm` is cached |
-
-> *"The pipeline gates on type checking first, installs only the browsers the suite uses, and always uploads traces with `!cancelled()`, because the artifacts matter most when the run fails. I'd add sharding once the suite takes long enough to need it."*
 
 ### CI from the terminal (`gh`)
 
@@ -365,8 +353,6 @@ When voting, the wait is registered **before** the click and matches method + pa
 
 **Trap found:** `waitForResponse` uses the **test** timeout (30 s), not the `expect` timeout (5 s). With `BUGS=slow-votes` the test passed in 10 s while the UI test failed. It was given `{ timeout: 5_000 }`: it now fails with `TimeoutError: page.waitForResponse: Timeout 5000ms exceeded`.
 
-> *"`waitForResponse` uses the test timeout, not the assertion timeout, so waiting on the network can hide a slow endpoint. When I wait on the network I give it an explicit timeout that matches what the user would tolerate."*
-
 ### API tests ([tests/api/polls.spec.ts](tests/api/polls.spec.ts), client in [tests/support/pollsApi.ts](tests/support/pollsApi.ts))
 
 | Decision | Discarded alternative and why |
@@ -383,8 +369,6 @@ When voting, the wait is registered **before** the click and matches method + pa
 
 Covered: 201 ×2 (create, vote), 200 ×2 (close, read results), 400 ×7, 401, 403, 404, 409 ×3. The successful vote validates `ResultsSchema` on the response and confirms it with `GET /api/polls/:id/results`; the UI vote test uses the same schema. With `BUGS=double-vote` exactly one fails: `Expected: 409, Received: 201`.
 
-> *"API tests use Playwright's own `request` fixture. I assert the exact status, then the contract with a strict zod schema, then only the fields that matter, and I confirm side effects with a follow-up read. The schema is the single source of truth: types come from `z.infer`, not from `as` casts."*
-
 ### `page.routeWebSocket` ([tests/realtime/poll-overlay-ws.spec.ts](tests/realtime/poll-overlay-ws.spec.ts))
 
 - **No `connectToServer()`**: the test acts as the server. Useful for what the real backend won't produce on demand, such as a dropped connection.
@@ -399,8 +383,6 @@ Covered: 201 ×2 (create, vote), 200 ×2 (close, read results), 400 ×7, 401, 40
 - **Fix** ([app/public/js/watch.js](app/public/js/watch.js)): a counter of poll events; if it changed during the fetch, the response is stale and is discarded. 20 out of 20 green with `--repeat-each=20 --workers=4`.
 - **Second gap (caught in code review):** if the user already voted, `loadActivePoll` makes a second fetch to `/results` that lacked the guard. A sibling test holds `/results` instead of `/active`: it failed 5 out of 5 without the guard; with it, 20 out of 20 with `--repeat-each=20 --workers=4`. **Trap along the way:** the first version waited for "Loading poll…", which also shows while `/active` is in flight. It failed 2 out of 20 because the event sometimes arrived before `/results` was requested, so the test didn't exercise the race it claimed to test. It now waits for the request with `page.waitForRequest` registered before `goto`.
 - The phases of both tests are `test.step`s ("hold…", "server announces…", "release…"): the report and the trace say which phase broke.
-
-> *"Mocking the WebSocket let me reproduce a race that's nearly impossible to hit by hand: a stale initial fetch overwriting a poll the server had just pushed. I held the request with `page.route`, pushed the event, released it, and proved the fix with `--repeat-each=20`."*
 
 ---
 
@@ -423,8 +405,6 @@ Specs in [tests/video/](tests/video/), tag `@video`. Each test was broken on pur
 
 Mutant: `remainingMs <= 0` → `< 0`. Fails with `Received: "Live event starts in 00:00"`.
 
-> *"For countdowns I control time instead of waiting for it. I install the fake clock before navigation, pause it at a known point so the first tick is deterministic, then use runFor to step through the timers. Sixty-five seconds of countdown run in under one."*
-
 ### Play and `currentTime` ([playback.spec.ts](tests/video/playback.spec.ts))
 
 - Metadata first (`readyState >= 1`), so a loading failure isn't mistaken for a playback failure.
@@ -433,8 +413,6 @@ Mutant: `remainingMs <= 0` → `< 0`. Fails with `Received: "Live event starts i
 - **`currentTime > start + 1`, not `> 1`**: with "resume where you left off", a video starting at second 8 would pass without moving.
 
 Mutant: the app pauses the video on the `play` event. Fails with `video should start playing`.
-
-> *"I don't assert that currentTime is above a fixed number. I assert it moved more than a second past where it started. Otherwise a video that resumes mid-way would pass without playing at all."*
 
 ### Seek vs clock on "Shop this look" ([shop-this-look.spec.ts](tests/video/shop-this-look.spec.ts))
 
@@ -446,8 +424,6 @@ Mutant: the app pauses the video on the `play` event. Fails with `video should s
 |---|---|
 | Threshold 5 → 4 | Both tests |
 | Shows up but never hides again | Only "disappears when the viewer seeks back": with a single test, it passed |
-
-> *"page.clock fakes JavaScript time, not media time. To test an overlay tied to the playback position, I seek the video, which moves currentTime at once and fires timeupdate. I also test both sides of the 5-second boundary, because a one-sided test missed the overlay that never hid again."*
 
 ### Shopping ads from the admin ([ads.spec.ts](tests/api/ads.spec.ts), [admin-ads.spec.ts](tests/ui/admin-ads.spec.ts), [shop-this-look.spec.ts](tests/video/shop-this-look.spec.ts))
 
@@ -461,8 +437,6 @@ The overlay used to be hard-coded ("Red jacket" at second 5). Now the admin crea
 
 Mutant: `findLast` → `find` (shows the first ad reached). Only "shows the latest ad the video has reached" fails.
 
-> *"The ad rules live in API tests, which run in milliseconds, including rejecting `javascript:` links since the URL lands in an href. The admin UI test only proves the form is wired, and I verify by API that the price arrived as a number. On the watch page, a hidden overlay looks the same whether there are no ads or they just haven't loaded, so the page marks the overlay once the ads are rendered and I wait on that, not on the network response, which arrives before the page has applied it."*
-
 ### Screenshot with `mask` ([watch-visual.spec.ts](tests/video/watch-visual.spec.ts))
 
 - **Control what you can, mask what you can't.** Countdown: `clock.setFixedTime` (always 01:05). Masks: title (unique eventId), "Signed in as" (environment credentials), 👁 counter (depends on when the WS connects). Every mask is an area the test stops checking.
@@ -472,8 +446,6 @@ Mutant: `findLast` → `find` (shows the first ad reached). Only "shows the late
 - **Local only for now**: there are macOS baselines (chromium, firefox, webkit) and CI runs on Ubuntu, where fonts and antialiasing differ. `test.skip` in CI with the reason. No issue by choice, since this is a demo project; in a real team rule 9 requires linking one.
 
 Mutant: the poll moves to the left (`.poll { left: … }`). Fails with `2132 pixels are different`.
-
-> *"In a visual test I control what I can, like freezing the clock for the countdown, and mask only what I can't. A mask paints over the whole box, so I hid the video with a stylesheet instead: masking it covered the poll overlay on top of it, the very thing worth checking. Baselines live per OS, so they're generated where CI runs."*
 
 ---
 
@@ -494,15 +466,11 @@ Mutant: the poll moves to the left (`.poll { left: … }`). Fails with `2132 pix
 - **How to see it:** in the trace, select the action and open the **Console** (message and URL) and **Network** (status) tabs.
 - **Pending idea:** an `auto` fixture that fails the test on unexpected console errors.
 
-> *"The test passed — that badge in the trace viewer is a console-error counter, not a failed step. It surfaced a real 404 on the favicon, which is exactly why I read the Console and Network tabs in the trace, not just the pass/fail."*
-
 ### 3. A `toHaveScreenshot` option silently ignored
 
 - **Symptom:** the CSS to hide the video had no effect. Not even a diagnostic `background: red` showed up.
 - **Cause:** `toHaveScreenshot` accepts `stylePath` (a file); inline `style` belongs to `page.screenshot`. Playwright **doesn't type-check when running**, so the unknown option was ignored. `tsc` did flag it (`'style' does not exist in type 'PageAssertionsToHaveScreenshotOptions'`), but it hadn't been run after the edit.
 - **Fix:** [tests/video/screenshot.css](tests/video/screenshot.css) through `stylePath`. And the habit: type-check after every change, not only in CI.
-
-> *"Playwright doesn't type-check when it runs tests, so a misspelled option is silently ignored. That's why tsc runs in CI, and why I run it locally after every edit."*
 
 ---
 
