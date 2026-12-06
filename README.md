@@ -11,7 +11,7 @@ The repo has two parts:
 
 What sets it apart from a TodoMVC example is that the hard part here is **time**: an overlay that depends on `currentTime`, a countdown you don't want to wait for, WebSocket messages that arrive while the page is still loading. Each section says what was chosen, which alternative was discarded and why, and ends with a short summary quote.
 
-- Playwright best practices (portable baseline, with the reason behind each rule): [.claude/rules/playwright.md](.claude/rules/playwright.md)
+- Playwright best practices (portable baseline of 15 short rules): [.claude/rules/playwright.md](.claude/rules/playwright.md)
 - Conventions specific to this repo: [CLAUDE.md](CLAUDE.md)
 - App technical reference (API, WS events, bugs): [app/README.md](app/README.md)
 
@@ -390,7 +390,7 @@ Covered: 201 ×2 (create, vote), 200 ×2 (close, read results), 400 ×7, 401, 40
 
 ## Phase 5: time and video
 
-Specs in [tests/video/](tests/video/), tag `@video`. Each test was broken on purpose once (rule 13), and the notes say how.
+Specs in [tests/video/](tests/video/), tag `@video`. Each test was broken on purpose once (the "Before calling it done" check in the rules file), and the notes say how.
 
 ### `page.clock` on the countdown ([countdown.spec.ts](tests/video/countdown.spec.ts))
 
@@ -445,7 +445,7 @@ Mutant: `findLast` → `find` (shows the first ad reached). Only "shows the late
 - **The video is hidden with CSS (`stylePath`), not with `mask`.** A mask paints over everything inside the element's box, and the overlays are `position: absolute` **on top of** the video: the mask covered the poll. With `opacity: 0` the video keeps its space and the overlays stay in the image.
 - A visible video was also flaky: the buffer bar came out full in one capture and empty in another.
 - Captured on a **settled** page: banner, empty poll and metadata are asserted before the screenshot.
-- **Local only for now**: there are macOS baselines (chromium, firefox, webkit) and CI runs on Ubuntu, where fonts and antialiasing differ. `test.skip` in CI with the reason. No issue by choice, since this is a demo project; in a real team rule 9 requires linking one.
+- **Local only for now**: there are macOS baselines (chromium, firefox, webkit) and CI runs on Ubuntu, where fonts and antialiasing differ. `test.skip` in CI with the reason. No issue by choice, since this is a demo project; in a real team a skipped test should link one.
 
 Mutant: the poll moves to the left (`.poll { left: … }`). Fails with `2132 pixels are different`.
 
