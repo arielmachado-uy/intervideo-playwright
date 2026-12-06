@@ -189,21 +189,81 @@ function connectRealtime() {
   ws.addEventListener('close', () => setTimeout(connectRealtime, 1000));
 }
 
+// ---------- Paywall + fake checkout ----------
+// The page only decides what to draw. The server is what protects the video: it answers 402 on
+// /media/:eventId/video.webm until the user has a purchase for the event.
+const player = document.getElementById('player');
+const paywall = document.getElementById('paywall');
+const buyButton = document.getElementById('paywall-buy');
+const checkoutForm = document.getElementById('checkout-form');
+const checkoutError = document.getElementById('checkout-error');
+const checkoutStatus = document.getElementById('checkout-status');
+const payButton = document.getElementById('checkout-pay');
+
+function showCheckout(open) {
+  checkoutForm.classList.toggle('hidden', !open);
+  buyButton.classList.toggle('hidden', open);
+  checkoutError.classList.add('hidden');
+  checkoutStatus.textContent = '';
+  if (!open) checkoutForm.reset();
+}
+
+function showPaywall({ price }) {
+  const amount = formatPrice(price);
+  document.getElementById('paywall-price').textContent = `Unlock the full event for ${amount}.`;
+  payButton.textContent = `Pay ${amount}`;
+  paywall.classList.remove('hidden');
+  player.dataset.access = 'locked';
+}
+
+buyButton.addEventListener('click', () => showCheckout(true));
+document.getElementById('checkout-cancel').addEventListener('click', () => showCheckout(false));
+
+checkoutForm.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  checkoutError.classList.add('hidden');
+  checkoutStatus.textContent = 'Processing payment…';
+  payButton.disabled = true;
+  try {
+    await api('POST', `/api/events/${encodeURIComponent(eventId)}/purchases`, Object.fromEntries(new FormData(checkoutForm)));
+  } catch (err) {
+    // 400 (validation), 402 (declined) and 409 (already purchased) carry a message for the buyer.
+    checkoutError.textContent = [400, 402, 409].includes(err.status) ? err.message : 'Something went wrong';
+    checkoutError.classList.remove('hidden');
+    checkoutStatus.textContent = '';
+    payButton.disabled = false;
+    return;
+  }
+  paywall.classList.add('hidden');
+  document.getElementById('purchase-status').classList.remove('hidden');
+  await startContent();
+});
+
+// ---------- Content: video, poll and ads. Only runs once access is granted. ----------
+async function startContent() {
+  video.src = `/media/${encodeURIComponent(eventId)}/video.webm`;
+  player.dataset.access = 'granted';
+  if (bugs.includes('cookie-banner')) addCookieBanner();
+  // Subscribe first so no poll_started event is lost while the initial fetch is in flight.
+  connectRealtime();
+  await Promise.all([loadActivePoll(), loadAds()]);
+}
+
 // ---------- Boot ----------
 (async () => {
   document.getElementById('event-title').textContent = `Event: ${eventId}`;
   setupVideo();
+  let access;
   try {
     await renderTopbar();
     const config = await api('GET', '/api/config');
     bugs = config.bugs;
     startCountdown(config.liveAt);
+    access = await api('GET', `/api/events/${encodeURIComponent(eventId)}/access`);
   } catch {
     location.assign(`/login?next=${encodeURIComponent(location.pathname)}`);
     return;
   }
-  if (bugs.includes('cookie-banner')) addCookieBanner();
-  // Subscribe first so no poll_started event is lost while the initial fetch is in flight.
-  connectRealtime();
-  await Promise.all([loadActivePoll(), loadAds()]);
+  if (!access.hasAccess) return showPaywall(access.paywall);
+  await startContent();
 })();

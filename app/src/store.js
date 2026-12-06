@@ -173,11 +173,116 @@ function deleteAd(id) {
   return ad;
 }
 
+// ---------- Paywalls and purchases ----------
+// An event is free unless it has a paywall. `demo` ships with one; tests add their own to a unique
+// event (PUT /api/events/:eventId/paywall), so parallel tests never share a purchase.
+// A purchase belongs to the user (email), not to the session: it survives sign-out and sign-in.
+const CURRENCY = 'USD';
+const DEFAULT_PAYWALLS = [['demo', 9.99]];
+// Test cards, like a payment provider's sandbox. Any other number that passes the Luhn check is accepted.
+const DECLINED_CARD = '4000000000000002';
+
+let paywalls = new Map(DEFAULT_PAYWALLS); // eventId -> price
+let purchases = new Map(); // "eventId\nemail" -> purchase
+let nextPurchaseId = 1;
+
+const purchaseKey = (eventId, email) => `${eventId}\n${email}`;
+
+function getPaywall(eventId) {
+  return paywalls.has(eventId) ? { eventId, price: paywalls.get(eventId), currency: CURRENCY } : null;
+}
+
+function setPaywall(eventId, { price }) {
+  if (typeof price !== 'number' || !Number.isFinite(price) || price <= 0) {
+    throw new ApiError(400, 'Price must be a positive number');
+  }
+  paywalls.set(eventId, price);
+  return getPaywall(eventId);
+}
+
+// Removing the paywall also forgets who bought the event, so a test leaves nothing behind.
+function deletePaywall(eventId) {
+  if (!paywalls.has(eventId)) throw new ApiError(404, `Event ${eventId} has no paywall`);
+  paywalls.delete(eventId);
+  for (const key of [...purchases.keys()]) {
+    if (key.startsWith(`${eventId}\n`)) purchases.delete(key);
+  }
+}
+
+// Admins are staff: they always get in. Everyone else needs a purchase when the event has a paywall.
+function getAccess(eventId, user) {
+  const paywall = getPaywall(eventId);
+  const purchase = purchases.get(purchaseKey(eventId, user.email)) ?? null;
+  return {
+    eventId,
+    paywall,
+    purchase,
+    hasAccess: !paywall || user.role === 'admin' || Boolean(purchase),
+  };
+}
+
+function passesLuhn(digits) {
+  let sum = 0;
+  for (let i = 0; i < digits.length; i++) {
+    let d = Number(digits[digits.length - 1 - i]);
+    if (i % 2 === 1) {
+      d *= 2;
+      if (d > 9) d -= 9;
+    }
+    sum += d;
+  }
+  return sum % 10 === 0;
+}
+
+const requiredText = (value) => (typeof value === 'string' ? value.trim() : '');
+
+// Fake payment: validates the form like a real checkout would, then records the purchase.
+// Nothing is charged and the card is never stored, only its last 4 digits.
+function purchase(eventId, user, body) {
+  const paywall = getPaywall(eventId);
+  if (!paywall) throw new ApiError(409, 'This event is free');
+  if (purchases.has(purchaseKey(eventId, user.email))) {
+    throw new ApiError(409, 'You have already purchased this event');
+  }
+
+  if (!requiredText(body.cardholderName)) throw new ApiError(400, 'Cardholder name is required');
+  const cardNumber = requiredText(body.cardNumber).replace(/[ -]/g, '');
+  if (!/^\d{13,19}$/.test(cardNumber) || !passesLuhn(cardNumber)) {
+    throw new ApiError(400, 'Card number is invalid');
+  }
+  const expiry = /^(0[1-9]|1[0-2])\/(\d{2})$/.exec(requiredText(body.expiry));
+  if (!expiry) throw new ApiError(400, 'Expiry date must be MM/YY');
+  // A card is valid through the last day of its expiry month.
+  const firstDayAfterExpiry = new Date(2000 + Number(expiry[2]), Number(expiry[1]), 1);
+  if (firstDayAfterExpiry <= new Date()) throw new ApiError(400, 'Card has expired');
+  if (!/^\d{3,4}$/.test(requiredText(body.cvc))) throw new ApiError(400, 'CVC must be 3 or 4 digits');
+  if (!requiredText(body.address)) throw new ApiError(400, 'Address is required');
+  if (!requiredText(body.city)) throw new ApiError(400, 'City is required');
+  if (!requiredText(body.postalCode)) throw new ApiError(400, 'Postal code is required');
+  if (!requiredText(body.country)) throw new ApiError(400, 'Country is required');
+
+  if (cardNumber === DECLINED_CARD) throw new ApiError(402, 'Your card was declined');
+
+  const record = {
+    id: String(nextPurchaseId++),
+    eventId,
+    amount: paywall.price,
+    currency: paywall.currency,
+    cardLast4: cardNumber.slice(-4),
+    createdAt: new Date().toISOString(),
+  };
+  purchases.set(purchaseKey(eventId, user.email), record);
+  return record;
+}
+
 function reset() {
   polls = new Map();
   nextId = 1;
   ads = new Map();
   nextAdId = 1;
+  paywalls = new Map(DEFAULT_PAYWALLS);
+  purchases = new Map();
+  nextPurchaseId = 1;
 }
 
 module.exports = {
@@ -187,5 +292,7 @@ module.exports = {
   },
   getPoll: (id) => toPublic(getPoll(id)),
   createPoll, startPoll, closePoll, deletePoll, vote, getResults, getMyVote,
-  listAds, createAd, deleteAd, reset,
+  listAds, createAd, deleteAd,
+  getPaywall, setPaywall, deletePaywall, getAccess, purchase,
+  reset,
 };

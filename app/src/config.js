@@ -10,6 +10,7 @@ const KNOWN_BUGS = [
   'stale-results',
   'cookie-banner',
   'video-404',
+  'paywall-leak',
 ];
 for (const bug of BUGS) {
   if (!KNOWN_BUGS.includes(bug)) {

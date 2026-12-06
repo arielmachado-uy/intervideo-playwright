@@ -11,6 +11,8 @@ const realtime = require('./src/realtime');
 const app = express();
 app.use(express.json());
 const PUBLIC = path.join(__dirname, 'public');
+// Outside `public` on purpose: express.static must never serve the video, or the paywall is decorative.
+const VIDEO = path.join(__dirname, 'media', 'sample.webm');
 
 // ---------- Sessions (in memory, cookie "sid") ----------
 const sessions = new Map(); // sid -> user
@@ -37,10 +39,21 @@ const requireApiAdmin = (req, res, next) => {
 const requirePageAuth = (req, res, next) =>
   req.user ? next() : res.redirect(`/login?next=${encodeURIComponent(req.originalUrl)}`);
 
-// ---------- Bug: video-404 ----------
-if (config.hasBug('video-404')) {
-  app.get('/assets/sample.webm', (_req, res) => res.status(404).send('Not found'));
-}
+// ---------- Video (behind the paywall) ----------
+// The paywall is enforced here, on the file itself. Hiding the player in the page is only cosmetic:
+// anyone can request this URL directly.
+app.get('/media/:eventId/video.webm', (req, res) => {
+  // Never let a shared cache or the browser replay the video to someone who lost access.
+  res.set('Cache-Control', 'private, no-store');
+  if (config.hasBug('video-404')) return res.status(404).send('Not found');
+  if (!req.user) return res.status(401).send('Not authenticated');
+  // Bug "paywall-leak": the file is served without checking the purchase.
+  if (!config.hasBug('paywall-leak') && !store.getAccess(req.params.eventId, req.user).hasAccess) {
+    return res.status(402).send('Payment required');
+  }
+  // sendFile answers Range requests, which is what lets the player seek.
+  res.sendFile(VIDEO, { cacheControl: false, headers: { 'Cache-Control': 'private, no-cache' } });
+});
 
 // ---------- Pages ----------
 app.get('/', (req, res) => res.redirect(req.user?.role === 'admin' ? '/admin' : '/watch/demo'));
@@ -141,6 +154,24 @@ app.post('/api/ads', requireApiAdmin, route((req, res) => {
 app.delete('/api/ads/:id', requireApiAdmin, route((req, res) => {
   store.deleteAd(req.params.id);
   res.status(204).end();
+}));
+
+// ---------- API: paywall and purchases ----------
+app.get('/api/events/:eventId/access', requireApiAuth, route((req, res) => {
+  res.json(store.getAccess(req.params.eventId, req.user));
+}));
+
+app.put('/api/events/:eventId/paywall', requireApiAdmin, route((req, res) => {
+  res.json({ paywall: store.setPaywall(req.params.eventId, req.body ?? {}) });
+}));
+
+app.delete('/api/events/:eventId/paywall', requireApiAdmin, route((req, res) => {
+  store.deletePaywall(req.params.eventId);
+  res.status(204).end();
+}));
+
+app.post('/api/events/:eventId/purchases', requireApiAuth, route((req, res) => {
+  res.status(201).json({ purchase: store.purchase(req.params.eventId, req.user, req.body ?? {}) });
 }));
 
 // ---------- API: test helpers ----------

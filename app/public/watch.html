@@ -14,9 +14,71 @@
 
     <p class="live-banner" role="timer" id="live-banner">Loading schedule…</p>
 
-    <div class="player">
-      <video id="video" controls preload="metadata" src="/assets/sample.webm"></video>
+    <p class="purchase-status hidden" role="status" id="purchase-status">Payment successful. Enjoy the event!</p>
+
+    <!-- data-access: "checking" until GET /api/events/:eventId/access answers, then "locked" or
+         "granted". The video and the overlays only show when it is "granted". -->
+    <div class="player" id="player" data-access="checking">
+      <!-- No src here: watch.js sets it once access is granted. The server checks again on the file. -->
+      <video id="video" controls preload="metadata"></video>
       <p class="video-error hidden" role="alert" id="video-error">Video unavailable</p>
+
+      <section class="paywall hidden" aria-label="Paywall" id="paywall">
+        <h2>This event is locked</h2>
+        <p id="paywall-price"></p>
+        <button type="button" class="primary" id="paywall-buy">Buy access</button>
+
+        <!-- Fake checkout: nothing is charged. See "Paywall" in app/README.md for the test cards. -->
+        <form class="checkout hidden" id="checkout-form" aria-label="Checkout" novalidate>
+          <fieldset>
+            <legend>Card</legend>
+            <label for="cardholder-name">Name on card</label>
+            <input id="cardholder-name" name="cardholderName" autocomplete="cc-name">
+            <label for="card-number">Card number</label>
+            <input id="card-number" name="cardNumber" inputmode="numeric" autocomplete="cc-number" placeholder="4242 4242 4242 4242">
+            <div class="field-row">
+              <div>
+                <label for="card-expiry">Expiry date</label>
+                <input id="card-expiry" name="expiry" autocomplete="cc-exp" placeholder="MM/YY">
+              </div>
+              <div>
+                <label for="card-cvc">CVC</label>
+                <input id="card-cvc" name="cvc" inputmode="numeric" autocomplete="cc-csc">
+              </div>
+            </div>
+          </fieldset>
+          <fieldset>
+            <legend>Billing address</legend>
+            <label for="billing-address">Address</label>
+            <input id="billing-address" name="address" autocomplete="street-address">
+            <div class="field-row">
+              <div>
+                <label for="billing-city">City</label>
+                <input id="billing-city" name="city" autocomplete="address-level2">
+              </div>
+              <div>
+                <label for="billing-postal-code">Postal code</label>
+                <input id="billing-postal-code" name="postalCode" autocomplete="postal-code">
+              </div>
+            </div>
+            <label for="billing-country">Country</label>
+            <select id="billing-country" name="country" autocomplete="country-name">
+              <option value="">Select a country</option>
+              <option>Argentina</option>
+              <option>Brazil</option>
+              <option>Spain</option>
+              <option>United States</option>
+              <option>Uruguay</option>
+            </select>
+          </fieldset>
+          <p role="alert" id="checkout-error" class="hidden"></p>
+          <p id="checkout-status" aria-live="polite"></p>
+          <div class="actions">
+            <button type="submit" class="primary" id="checkout-pay">Pay</button>
+            <button type="button" id="checkout-cancel">Cancel</button>
+          </div>
+        </form>
+      </section>
 
       <!-- Intentionally has no accessible name: practice for getByTestId. -->
       <div class="viewers">👁 <span data-testid="viewer-count">0</span></div>

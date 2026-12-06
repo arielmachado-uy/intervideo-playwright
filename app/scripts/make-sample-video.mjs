@@ -1,4 +1,4 @@
-// Generates app/public/assets/sample.webm (~20 s, VP8 + Opus) without ffmpeg.
+// Generates app/media/sample.webm (~20 s, VP8 + Opus) without ffmpeg.
 //
 // How: Playwright opens headless Chromium, draws a test pattern + running clock
 // on a <canvas>, adds a 440 Hz tone with WebAudio and records both with
@@ -16,7 +16,7 @@ import {
 } from 'mediabunny';
 
 const DURATION_MS = 20_000;
-const OUT = resolve(dirname(fileURLToPath(import.meta.url)), '../public/assets/sample.webm');
+const OUT = resolve(dirname(fileURLToPath(import.meta.url)), '../media/sample.webm');
 
 const browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
 const page = await browser.newPage();

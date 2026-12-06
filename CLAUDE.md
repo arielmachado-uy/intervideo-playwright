@@ -2,7 +2,7 @@
 
 A Playwright + TypeScript framework for testing video and interactive live tools.
 
-- **`app/`**: a small interactive-video app (video player, live countdown, polls over WebSocket, shopping ads synced to playback, admin panel). It is the system under test.
+- **`app/`**: a small interactive-video app (video player, live countdown, polls over WebSocket, shopping ads synced to playback, paywall with a fake checkout, admin panel). It is the system under test.
 - **`tests/`**: the Playwright framework that tests it.
 
 Every non-obvious choice is documented in `README.md` with the alternative that was discarded and why. Keep that up to date in the same change.

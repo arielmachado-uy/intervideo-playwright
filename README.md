@@ -128,7 +128,7 @@ Node + Express 5 + `ws`, vanilla HTML and JS with no frameworks, in-memory data.
 | Path | Who | What it has |
 |---|---|---|
 | `/login` | anyone | Email and Password with `<label>`, "Sign in" button, error with `role="alert"` |
-| `/watch/:eventId` | signed in | Video, countdown, poll, "Shop this look", viewer count. `/watch/demo` is the default |
+| `/watch/:eventId` | signed in | Video, countdown, poll, "Shop this look", viewer count. `/watch/demo` is the default, and it is behind a paywall |
 | `/admin` | admin | Create a poll (question + dynamic options), list with Start / Close / Delete. Create a shopping ad (product, price, link, second), list with Delete |
 
 Without a session, every page redirects to `/login?next=...`. A viewer on `/admin` gets a 403.
@@ -137,11 +137,12 @@ Without a session, every page redirects to `/login?next=...`. A viewer on `/admi
 
 | Element | How it is built | Testing technique it exercises |
 |---|---|---|
-| `<video>` with controls | `app/public/assets/sample.webm`, VP8 + Opus, 20 s, 640×360 | `expect.poll` on `readyState` / `currentTime`, seeking |
+| `<video>` with controls | `app/media/sample.webm` served at `/media/:eventId/video.webm`, VP8 + Opus, 20 s, 640×360 | `expect.poll` on `readyState` / `currentTime`, seeking |
 | "Live event starts in mm:ss" banner | `role="timer"`, `Date.now()` + `setInterval` towards `LIVE_AT`; at zero it says "We're live!" | `page.clock` |
 | Poll overlay | `<section aria-label="Poll">`. States: loading, empty ("No active polls"), error ("Something went wrong" with `role="alert"` and "Try again"), question with buttons, results | `page.route`, empty and error states |
 | "Shop this look" overlay | `<aside aria-label="Shop this look">` with the ads the admin created (`GET /api/ads`). Shows the latest ad whose `showAt` the video has reached (`timeupdate` event) | Seek vs clock, data through the API |
 | Viewer count | `data-testid="viewer-count"`, **deliberately without an accessible name** | When `getByTestId` is the right choice |
+| Paywall + fake checkout | `<section aria-label="Paywall">` with "Buy access", then `<form aria-label="Checkout">` (card, name, billing address). Only on events with a paywall, for a viewer who has not bought them | Entitlements per user state: signed out, no purchase, purchased; persistence across reload and sign-in |
 
 ### REST API
 
@@ -160,9 +161,13 @@ JSON, `sid` cookie session (httpOnly). Errors are shaped `{ "error": "message" }
 | GET | `/api/ads?eventId=` | user |
 | POST | `/api/ads` | admin |
 | DELETE | `/api/ads/:id` | admin |
+| GET | `/api/events/:eventId/access` | user |
+| PUT, DELETE | `/api/events/:eventId/paywall` | admin |
+| POST | `/api/events/:eventId/purchases` (checkout form) | user |
+| GET | `/media/:eventId/video.webm` (the video file) | user, and a purchase if the event has a paywall |
 | POST | `/api/test/reset` | only when `NODE_ENV !== 'production'` |
 
-Status codes: **400** validation (empty question, fewer than 2 options, duplicate options, unknown option), **401** no session, **403** not an admin, **404** unknown poll, **409** state conflict (second vote, voting on an inactive poll, starting one while another is active).
+Status codes: **400** validation (empty question, fewer than 2 options, duplicate options, unknown option), **401** no session, **402** video not bought or card declined, **403** not an admin, **404** unknown poll, **409** state conflict (second vote, voting on an inactive poll, starting one while another is active).
 
 ### WebSocket `/ws?eventId=demo`
 
@@ -177,7 +182,7 @@ npm run app:bugs                       # duplicate-vote-button, slow-votes, stal
 BUGS=double-vote,video-404 npm run app # any combination
 ```
 
-Available: `duplicate-vote-button`, `slow-votes`, `double-vote`, `stale-results`, `cookie-banner`, `video-404`. All six were verified one by one: each shows up as expected.
+Available: `duplicate-vote-button`, `slow-votes`, `double-vote`, `stale-results`, `cookie-banner`, `video-404`, `paywall-leak`. All seven were verified one by one: each shows up as expected.
 
 ### App design decisions
 
@@ -189,6 +194,10 @@ Available: `duplicate-vote-button`, `slow-votes`, `double-vote`, `stale-results`
 - **`node --env-file-if-exists` instead of `dotenv`**: Node ≥ 20.6 has it built in, so it's one dependency less.
 - **`<video>` has no ARIA role**, so the test locates it with `locator('video')`. A legitimate case of "CSS as a last resort".
 - **`LIVE_AT`** defaults to start-up + 5 minutes, so each restart restarts the countdown. Tests read it from `GET /api/config`.
+- **The paywall is per event, and only `demo` has one by default.** A paywall on every event would lock the unique events the other tests use. A paywall on `demo` alone could not be tested in parallel either: the viewer account is shared, so the first test that buys `demo` unlocks it for every other test. An admin adds a paywall to any event through the API, so each test buys its own.
+- **The purchase is checked on the video file, not only in the page.** The video moved out of `public/` to `/media/:eventId/video.webm`, which answers 401 or 402. Hiding the player with CSS and leaving the file public would look the same in the UI and protect nothing. The `paywall-leak` bug is exactly that mistake.
+- **A purchase belongs to the user's email, not to the session.** That is what makes it survive sign-out and sign-in.
+- **The checkout is fake but validates like a real one** (Luhn check, expiry date, required fields, a card number that is always declined), so the negative paths exist to be tested. No card data is stored beyond the last 4 digits.
 - **Emails and passwords in `.env`.** Passwords because they are secrets; emails are not, but they **change per environment** (local, staging…). App and tests read the same source, so they can't drift. If a variable is missing, the app refuses to start: failing at start-up beats allowing sign-in with empty credentials.
 
 ### Test video without ffmpeg
@@ -201,13 +210,18 @@ Known problem: `MediaRecorder` webm files come out **without a duration (`durati
 
 - **API with curl**: good and bad sign-in, 401, 403, the three kinds of 400, 409 on the second vote, reset, results and the redirect to `/login?next=`.
 - **UI with a throwaway script** (outside the repo): sign-in error, empty state, countdown, `poll_started`, vote, `results_updated`, `viewer_count` from 1 to 2, `poll_closed`, overlay on seek.
+- **Paywall with curl**: 401 and 402 on the video file, each validation error, the declined card, 201 and then 409 on a second purchase, 200 and 206 (Range) on the file after buying, still 200 after signing in again, 403 for a viewer setting a paywall.
+- **Paywall in the browser** (throwaway script): signed out goes to `/login`; a viewer sees the paywall and no video; a declined card keeps it locked; a valid card unlocks it, and it stays unlocked after a reload and after signing out and in.
 - **Bugs**: second vote returning 201, duplicated button (count = 2), "intercepts pointer events", vote taking 8.1 s, the UI stuck at 3 votes while the API has 4, "Video unavailable".
 
 ### Try it by hand
 
-1. Normal window → http://localhost:3000/login as **viewer**: countdown, empty poll, 👁 counter and video.
-2. **Incognito** window → as **admin**: create a poll (an empty one gives the 400 error), **Start**. It appears on its own in the viewer's window. Vote, then **Close**.
-3. As **admin**: create a shopping ad on `demo` (for example at second 5). Ads load when the page opens: **reload** the viewer's page and, past that second, "Shop this look" appears.
+1. Normal window → http://localhost:3000/login as **viewer**: countdown and "This event is locked". `demo` has a paywall.
+2. **Buy access**, fill the form with card `4242 4242 4242 4242`, any future expiry date and any CVC, then **Pay $9.99**. The video appears with the empty poll and the 👁 counter. It is still there after a reload and after signing out and in. Restart the app to lock it again.
+3. **Incognito** window → as **admin**: create a poll (an empty one gives the 400 error), **Start**. It appears on its own in the viewer's window. Vote, then **Close**.
+4. As **admin**: create a shopping ad on `demo` (for example at second 5). Ads load when the page opens: **reload** the viewer's page and, past that second, "Shop this look" appears.
+
+To skip the paywall, open an event without one, such as `/watch/free`.
 
 Use incognito because there is one session cookie per browser: signing in as one user signs you out of the other.
 
@@ -487,6 +501,7 @@ Mutant: the poll moves to the left (`.poll { left: … }`). Fails with `2132 pix
 | Network and API | ✅ `page.route` (500, `times`), `waitForResponse` with its own timeout, API tests (zod, 400–409, parameterized), `routeWebSocket` (push, reconnection, race), shopping ads API (`javascript:` → 400, UI → API verification) | Push ads over WS (`ad_created`): today they show after a reload |
 | Time and video | ✅ `page.clock` (`install` + `pauseAt` + `runFor`, `setFixedTime`), play + relative `currentTime`, seek vs clock (4.9/5 edges) with ads created through the API, ad sequence, `toHaveScreenshot` with `mask` + `stylePath` | Linux baselines for CI (the visual test runs locally only today) |
 | Debugging | Expired session, console badge, `slow-votes` hidden by `waitForResponse`, fetch vs WS race (real bug fixed), screenshot option ignored without `tsc` | "Bug, test or environment?" exercises for each injectable bug |
+| Paywall | App only: paywall per event, fake checkout, `paywall-leak` bug | Tests: signed out, no purchase, purchase that survives reload and sign-in; checkout errors; fixture that adds a paywall to the test's event and removes it |
 | Config and CI | `baseURL`, projects, retries/`forbidOnly`, `webServer`, GitHub Actions with the `github` reporter | `junit`, `video: 'retain-on-failure'`, sharding with `merge-reports`, ESLint in CI |
 
 **Common traps this app exposes:**
