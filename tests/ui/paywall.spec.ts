@@ -1,5 +1,5 @@
 import { test, expect } from '../fixtures';
-import { validCheckout } from '../support/checkout';
+import { DECLINED_CARD_NUMBER, validCheckout } from '../support/checkout';
 
 // Runs as the viewer (the project's default storageState): signed in, with no purchases.
 test.describe('Paywall', () => {
@@ -50,6 +50,27 @@ test.describe('Paywall', () => {
       await expect(watchPage.video).toBeVisible();
       await expect(watchPage.paywall).toBeHidden();
       await expect.poll(() => watchPage.videoReadyState(), { message: 'the video file should load after the reload' }).toBeGreaterThanOrEqual(1);
+    });
+  });
+
+  test('a declined card shows the error and the event stays locked', async ({ watchPage, paywalls, request, eventId }) => {
+    await paywalls.add({ name: 'Championship final', price: 14.99 });
+    await watchPage.goto(eventId);
+
+    // Same purchase as the test above; only the card number changes.
+    await watchPage.buyAccess({ ...validCheckout, cardNumber: DECLINED_CARD_NUMBER });
+
+    await test.step('the checkout says the card was declined', async () => {
+      await expect(watchPage.checkoutError).toHaveText('Your card was declined');
+      await expect(watchPage.purchaseConfirmation).toBeHidden();
+    });
+
+    await test.step('the event is still locked', async () => {
+      await expect(watchPage.paywallHeading).toBeVisible();
+      await expect(watchPage.video).toBeHidden();
+      // No purchase was recorded: the file still asks for one.
+      const videoFile = await request.get(`/media/${eventId}/video.webm`);
+      expect(videoFile.status(), 'the video file should still require a purchase').toBe(402);
     });
   });
 });

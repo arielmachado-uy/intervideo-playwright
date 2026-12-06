@@ -10,6 +10,9 @@ export type CheckoutDetails = {
   country: string;
 };
 
+/** The app's test card that the fake payment provider always declines. */
+export const DECLINED_CARD_NUMBER = '4000 0000 0000 0002';
+
 /** Accepted by the checkout. Spread it and change one field to build a failing case. */
 export const validCheckout: CheckoutDetails = {
   nameOnCard: 'Vera Viewer',

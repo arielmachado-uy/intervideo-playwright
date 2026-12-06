@@ -16,6 +16,7 @@ export class WatchPage {
   readonly buyAccessButton: Locator;
   readonly checkoutForm: Locator;
   readonly payButton: Locator;
+  readonly checkoutError: Locator;
   readonly purchaseConfirmation: Locator;
 
   constructor(readonly page: Page) {
@@ -41,6 +42,7 @@ export class WatchPage {
     this.checkoutForm = page.getByRole('form', { name: 'Checkout' });
     // The button reads "Pay $12.50": the amount changes with the event, the verb does not.
     this.payButton = this.checkoutForm.getByRole('button', { name: 'Pay' });
+    this.checkoutError = this.checkoutForm.getByRole('alert');
     // The text is in the HTML from the start, hidden until the payment goes through: tests assert
     // that it is visible, not what it says.
     this.purchaseConfirmation = page.getByText('Payment successful. Enjoy the event!');
