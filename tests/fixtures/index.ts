@@ -6,6 +6,7 @@ import { storageState } from '../support/env';
 import { ConfigSchema } from '../support/appConfig';
 import { PollEnvelopeSchema, PollListSchema, PollsApi, type Poll } from '../support/pollsApi';
 import { AdEnvelopeSchema, AdListSchema, AdsApi, type Ad } from '../support/adsApi';
+import { PaywallApi, PaywallEnvelopeSchema, type Paywall } from '../support/paywallApi';
 
 type PollSetup = { question: string; options: string[]; start?: boolean };
 type AdSetup = { product: string; price: number; url: string; showAt: number };
@@ -21,6 +22,8 @@ type Fixtures = {
   ads: { create(input: AdSetup): Promise<Ad> };
   /** Typed client for API tests, running with the test's own role. */
   adsApi: AdsApi;
+  /** Puts the test's event behind a paywall, as admin. Events are free unless a test asks for one. */
+  paywalls: { add(input: { price: number }): Promise<Paywall> };
   /** When the live event starts (epoch ms). The server picks it, so tests read it instead of guessing. */
   liveAt: number;
   watchPage: WatchPage;
@@ -109,6 +112,29 @@ export const test = base.extend<Fixtures>({
 
     // Cleanup of the ads themselves happens in the `eventId` fixture.
     await adminContext.dispose();
+  },
+
+  paywalls: async ({ playwright, baseURL, eventId }, use) => {
+    const adminContext = await playwright.request.newContext({ baseURL, storageState: storageState.admin });
+    const adminApi = new PaywallApi(adminContext);
+    let added = false;
+
+    await use({
+      async add(input) {
+        const created = await adminApi.set(eventId, input);
+        await expect(created, 'paywall should be added to the test event').toBeOK();
+        added = true;
+        return PaywallEnvelopeSchema.parse(await created.json()).paywall;
+      },
+    });
+
+    // Teardown here, next to the setup. Deleting the paywall also deletes the purchases of the
+    // event, so a test that buys it leaves nothing behind.
+    try {
+      if (added) await expect(await adminApi.delete(eventId), 'cleanup: delete the paywall of the test event').toBeOK();
+    } finally {
+      await adminContext.dispose();
+    }
   },
 
   liveAt: async ({ request }, use) => {

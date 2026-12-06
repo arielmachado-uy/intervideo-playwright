@@ -62,10 +62,11 @@ There is no sign-up: only these two work. Anything else returns "Invalid email o
 │   ├── support/env.ts        ← loads .env, users, storageState paths
 │   ├── support/pollsApi.ts   ← typed API client + zod schemas for the contract
 │   ├── support/adsApi.ts     ← the same for shopping ads
+│   ├── support/paywallApi.ts ← the same for the paywall of an event
 │   ├── support/appConfig.ts  ← schema for GET /api/config (liveAt)
 │   ├── pages/                ← page objects (WatchPage, AdminPage): locators and actions, no assertions
-│   ├── fixtures/index.ts     ← test.extend: page objects, unique eventId (with cleanup), polls, pollsApi, ads, adsApi, liveAt
-│   ├── ui/                   ← watch.spec.ts (@smoke), admin-polls.spec.ts, admin-ads.spec.ts, poll-overlay-network.spec.ts
+│   ├── fixtures/index.ts     ← test.extend: page objects, unique eventId (with cleanup), polls, pollsApi, ads, adsApi, paywalls, liveAt
+│   ├── ui/                   ← watch.spec.ts (@smoke), admin-polls.spec.ts, admin-ads.spec.ts, poll-overlay-network.spec.ts, paywall.spec.ts
 │   ├── api/                  ← polls.spec.ts, ads.spec.ts (@api): own project, no browser
 │   ├── realtime/             ← poll-overlay-ws.spec.ts (@realtime): routeWebSocket
 │   └── video/                ← countdown (page.clock), playback, shop-this-look (seek), watch-visual (screenshot)
@@ -501,7 +502,7 @@ Mutant: the poll moves to the left (`.poll { left: … }`). Fails with `2132 pix
 | Network and API | ✅ `page.route` (500, `times`), `waitForResponse` with its own timeout, API tests (zod, 400–409, parameterized), `routeWebSocket` (push, reconnection, race), shopping ads API (`javascript:` → 400, UI → API verification) | Push ads over WS (`ad_created`): today they show after a reload |
 | Time and video | ✅ `page.clock` (`install` + `pauseAt` + `runFor`, `setFixedTime`), play + relative `currentTime`, seek vs clock (4.9/5 edges) with ads created through the API, ad sequence, `toHaveScreenshot` with `mask` + `stylePath` | Linux baselines for CI (the visual test runs locally only today) |
 | Debugging | Expired session, console badge, `slow-votes` hidden by `waitForResponse`, fetch vs WS race (real bug fixed), screenshot option ignored without `tsc` | "Bug, test or environment?" exercises for each injectable bug |
-| Paywall | App only: paywall per event, fake checkout, `paywall-leak` bug | Tests: signed out, no purchase, purchase that survives reload and sign-in; checkout errors; fixture that adds a paywall to the test's event and removes it |
+| Paywall | Paywall per event, fake checkout, `paywall-leak` bug. `paywalls` fixture (adds a paywall to the test's event, removes it with its purchases). Viewer without a purchase: paywall on the page and 402 on the video file | Purchase unlocks the video; it survives reload and sign-in; declined card and checkout errors; signed out |
 | Config and CI | `baseURL`, projects, retries/`forbidOnly`, `webServer`, GitHub Actions with the `github` reporter | `junit`, `video: 'retain-on-failure'`, sharding with `merge-reports`, ESLint in CI |
 
 **Common traps this app exposes:**

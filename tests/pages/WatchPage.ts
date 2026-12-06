@@ -8,6 +8,10 @@ export class WatchPage {
   readonly pollOverlay: Locator;
   readonly shopOverlay: Locator;
   readonly shopOverlayAnyState: Locator;
+  readonly paywall: Locator;
+  readonly paywallHeading: Locator;
+  readonly paywallOffer: Locator;
+  readonly buyAccessButton: Locator;
 
   constructor(readonly page: Page) {
     // <video> has no ARIA role, so CSS is the legitimate last resort here.
@@ -20,6 +24,12 @@ export class WatchPage {
     // Same element, but matched while hidden too: getByRole skips hidden elements by default,
     // and the overlay is hidden whenever no ad has been reached.
     this.shopOverlayAnyState = page.getByRole('complementary', { name: 'Shop this look', includeHidden: true });
+    // Shown instead of the video when the event has a paywall and the user has not bought it.
+    this.paywall = page.getByRole('region', { name: 'Paywall' });
+    this.paywallHeading = this.paywall.getByRole('heading', { name: 'This event is locked' });
+    // Substring on purpose: the price that follows belongs to the event, so the test asserts it.
+    this.paywallOffer = this.paywall.getByText('Unlock the full event for $');
+    this.buyAccessButton = this.paywall.getByRole('button', { name: 'Buy access' });
   }
 
   async goto(eventId = 'demo') {
