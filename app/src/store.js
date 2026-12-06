@@ -178,25 +178,31 @@ function deleteAd(id) {
 // event (PUT /api/events/:eventId/paywall), so parallel tests never share a purchase.
 // A purchase belongs to the user (email), not to the session: it survives sign-out and sign-in.
 const CURRENCY = 'USD';
-const DEFAULT_PAYWALLS = [['demo', 9.99]];
+const DEFAULT_PAYWALLS = [['demo', { name: 'Full event access', price: 9.99 }]];
 // Test cards, like a payment provider's sandbox. Any other number that passes the Luhn check is accepted.
 const DECLINED_CARD = '4000000000000002';
 
-let paywalls = new Map(DEFAULT_PAYWALLS); // eventId -> price
+let paywalls = new Map(DEFAULT_PAYWALLS); // eventId -> { name, price }
 let purchases = new Map(); // "eventId\nemail" -> purchase
 let nextPurchaseId = 1;
 
 const purchaseKey = (eventId, email) => `${eventId}\n${email}`;
 
 function getPaywall(eventId) {
-  return paywalls.has(eventId) ? { eventId, price: paywalls.get(eventId), currency: CURRENCY } : null;
+  return paywalls.has(eventId) ? { eventId, ...paywalls.get(eventId), currency: CURRENCY } : null;
 }
 
-function setPaywall(eventId, { price }) {
+function listPaywalls() {
+  return [...paywalls.keys()].map(getPaywall);
+}
+
+// One paywall per event: a one-time price for a named product. Setting it again replaces it.
+function setPaywall(eventId, { name, price }) {
+  if (typeof name !== 'string' || !name.trim()) throw new ApiError(400, 'Product name is required');
   if (typeof price !== 'number' || !Number.isFinite(price) || price <= 0) {
     throw new ApiError(400, 'Price must be a positive number');
   }
-  paywalls.set(eventId, price);
+  paywalls.set(eventId, { name: name.trim(), price });
   return getPaywall(eventId);
 }
 
@@ -293,6 +299,6 @@ module.exports = {
   getPoll: (id) => toPublic(getPoll(id)),
   createPoll, startPoll, closePoll, deletePoll, vote, getResults, getMyVote,
   listAds, createAd, deleteAd,
-  getPaywall, setPaywall, deletePaywall, getAccess, purchase,
+  getPaywall, listPaywalls, setPaywall, deletePaywall, getAccess, purchase,
   reset,
 };

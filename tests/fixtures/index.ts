@@ -12,7 +12,7 @@ type PollSetup = { question: string; options: string[]; start?: boolean };
 type AdSetup = { product: string; price: number; url: string; showAt: number };
 
 type Fixtures = {
-  /** Unique event per test, so parallel tests never share polls. */
+  /** Unique event per test, so parallel tests never share polls, ads, a paywall or purchases. */
   eventId: string;
   /** Creates polls through the API as admin (data setup for UI tests). */
   polls: { create(input: PollSetup): Promise<Poll> };
@@ -23,7 +23,7 @@ type Fixtures = {
   /** Typed client for API tests, running with the test's own role. */
   adsApi: AdsApi;
   /** Puts the test's event behind a paywall, as admin. Events are free unless a test asks for one. */
-  paywalls: { add(input: { price: number }): Promise<Paywall> };
+  paywalls: { add(input: { name: string; price: number }): Promise<Paywall> };
   /** When the live event starts (epoch ms). The server picks it, so tests read it instead of guessing. */
   liveAt: number;
   watchPage: WatchPage;
@@ -40,6 +40,7 @@ export const test = base.extend<Fixtures>({
     const adminContext = await playwright.request.newContext({ baseURL, storageState: storageState.admin });
     const pollsAdmin = new PollsApi(adminContext);
     const adsAdmin = new AdsApi(adminContext);
+    const paywallAdmin = new PaywallApi(adminContext);
 
     // Status first: a failing list should say "cleanup failed", not surface as a ZodError.
     const deletePolls = async () => {
@@ -57,8 +58,14 @@ export const test = base.extend<Fixtures>({
       }
     };
 
-    // Independent cleanups: a failure in one must not skip the other, nor leak the context.
-    const results = await Promise.allSettled([deletePolls(), deleteAds()]);
+    // Deleting the paywall also deletes the purchases of the event. 404 means the test never added one.
+    const deletePaywall = async () => {
+      const deleted = await paywallAdmin.delete(eventId);
+      expect([204, 404], 'cleanup: delete the paywall of the test event').toContain(deleted.status());
+    };
+
+    // Independent cleanups: a failure in one must not skip the others, nor leak the context.
+    const results = await Promise.allSettled([deletePolls(), deleteAds(), deletePaywall()]);
     await adminContext.dispose();
     const errors = results.flatMap((r) => (r.status === 'rejected' ? [r.reason] : []));
     if (errors.length === 1) throw errors[0];
@@ -117,24 +124,17 @@ export const test = base.extend<Fixtures>({
   paywalls: async ({ playwright, baseURL, eventId }, use) => {
     const adminContext = await playwright.request.newContext({ baseURL, storageState: storageState.admin });
     const adminApi = new PaywallApi(adminContext);
-    let added = false;
 
     await use({
       async add(input) {
         const created = await adminApi.set(eventId, input);
         await expect(created, 'paywall should be added to the test event').toBeOK();
-        added = true;
         return PaywallEnvelopeSchema.parse(await created.json()).paywall;
       },
     });
 
-    // Teardown here, next to the setup. Deleting the paywall also deletes the purchases of the
-    // event, so a test that buys it leaves nothing behind.
-    try {
-      if (added) await expect(await adminApi.delete(eventId), 'cleanup: delete the paywall of the test event').toBeOK();
-    } finally {
-      await adminContext.dispose();
-    }
+    // Cleanup of the paywall and its purchases happens in the `eventId` fixture.
+    await adminContext.dispose();
   },
 
   liveAt: async ({ request }, use) => {

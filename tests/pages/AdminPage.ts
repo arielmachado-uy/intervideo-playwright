@@ -16,6 +16,13 @@ export class AdminPage {
   readonly adShowAtInput: Locator;
   readonly createAdButton: Locator;
   readonly adList: Locator;
+  readonly paywallForm: Locator;
+  readonly paywallEventIdInput: Locator;
+  readonly paywallNameInput: Locator;
+  readonly paywallPriceInput: Locator;
+  readonly savePaywallButton: Locator;
+  readonly paywallSavedMessage: Locator;
+  readonly paywallList: Locator;
 
   constructor(readonly page: Page) {
     // <section aria-labelledby="create-heading"> is a "region" named by its heading.
@@ -36,6 +43,15 @@ export class AdminPage {
     this.adShowAtInput = this.adForm.getByLabel('Show at (seconds)');
     this.createAdButton = this.adForm.getByRole('button', { name: 'Create ad' });
     this.adList = page.getByRole('list', { name: 'Shopping ads' });
+
+    // Scoped to its region too: "Event ID" and "Price (USD)" exist in the other forms.
+    this.paywallForm = page.getByRole('region', { name: 'Set paywall' });
+    this.paywallEventIdInput = this.paywallForm.getByLabel('Event ID');
+    this.paywallNameInput = this.paywallForm.getByLabel('Product name');
+    this.paywallPriceInput = this.paywallForm.getByLabel('Price (USD)');
+    this.savePaywallButton = this.paywallForm.getByRole('button', { name: 'Save paywall' });
+    this.paywallSavedMessage = this.paywallForm.getByRole('status');
+    this.paywallList = page.getByRole('list', { name: 'Paywalls' });
   }
 
   async goto() {
@@ -54,6 +70,18 @@ export class AdminPage {
   /** Same rule as pollRow: identify the row by what it shows. */
   adRow(product: string): Locator {
     return this.adList.getByRole('listitem').filter({ hasText: product });
+  }
+
+  /** An event has one paywall at most, so the event ID identifies the row. */
+  paywallRow(eventId: string): Locator {
+    return this.paywallList.getByRole('listitem').filter({ hasText: eventId });
+  }
+
+  async savePaywall(paywall: { eventId: string; name: string; price: string }) {
+    await this.paywallEventIdInput.fill(paywall.eventId);
+    await this.paywallNameInput.fill(paywall.name);
+    await this.paywallPriceInput.fill(paywall.price);
+    await this.savePaywallButton.click();
   }
 
   async createAd(ad: { eventId: string; product: string; price: string; link: string; showAt: string }) {

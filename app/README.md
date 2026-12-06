@@ -25,7 +25,7 @@ Defined in `.env` (see `.env.example`):
 |---|---|---|
 | `/login` | anyone | Email + password, "Sign in", error with `role="alert"` |
 | `/watch/:eventId` | logged in | Video, live countdown, poll overlay, "Shop this look" overlay, viewer count. `/watch/demo` is the default event, and it is behind a paywall (see [Paywall](#paywall)). |
-| `/admin` | admin | Create poll, list polls with Start / Close / Delete; create shopping ad, list ads with Delete |
+| `/admin` | admin | Create poll, list polls with Start / Close / Delete; create shopping ad, list ads with Delete; set the paywall of an event (product name + price), list paywalls with Delete |
 
 Unauthenticated page requests redirect to `/login?next=...`. A viewer on `/admin` gets a 403 page.
 
@@ -55,8 +55,9 @@ JSON in/out, session cookie `sid` (httpOnly). Errors are `{ "error": "message" }
 | GET | `/api/ads?eventId=` | user | `{ ads }` (filter optional) |
 | POST | `/api/ads` | admin | `{ product, price, url, showAt, eventId? }` → 201 `{ ad }`. `showAt` = video second the ad appears |
 | DELETE | `/api/ads/:id` | admin | 204 |
-| GET | `/api/events/:eventId/access` | user | `{ eventId, paywall: { eventId, price, currency } \| null, purchase \| null, hasAccess }` |
-| PUT | `/api/events/:eventId/paywall` | admin | `{ price }` → 200 `{ paywall }`. Puts the event behind a paywall, or changes its price |
+| GET | `/api/events/:eventId/access` | user | `{ eventId, paywall: { eventId, name, price, currency } \| null, purchase \| null, hasAccess }` |
+| GET | `/api/paywalls` | admin | `{ paywalls }` of every event |
+| PUT | `/api/events/:eventId/paywall` | admin | `{ name, price }` → 200 `{ paywall }`. Puts the event behind a paywall, or replaces its product name and price. 400 if the name is empty or the price is not a positive number |
 | DELETE | `/api/events/:eventId/paywall` | admin | 204. Removes the paywall and every purchase of the event. 404 if the event has none |
 | POST | `/api/events/:eventId/purchases` | user | Checkout form → 201 `{ purchase: { id, eventId, amount, currency, cardLast4, createdAt } }`. 400 validation, 402 declined card, 409 already purchased or free event |
 | GET | `/media/:eventId/video.webm` | user | The video file. 401 without a session, 402 if the event has a paywall and the user has not bought it |
@@ -70,14 +71,15 @@ Status codes: 400 validation (`Question is required`, `At least 2 options are re
 
 ## Paywall
 
-An event is free unless it has a paywall. `demo` has one from the start ($9.99); any other event
-gets one with `PUT /api/events/:eventId/paywall` (admin). Tests should put the paywall on a unique
+An event is free unless it has a paywall: a product name and a one-time price. `demo` has one from
+the start ("Full event access", $9.99); any other event gets one from the "Set paywall" form in
+`/admin`, or with `PUT /api/events/:eventId/paywall` (admin). Tests should put the paywall on a unique
 event, so two tests running in parallel never share a purchase.
 
 | Who | `/watch/:eventId` on an event with a paywall | `/media/:eventId/video.webm` |
 |---|---|---|
 | Not signed in | Redirect to `/login?next=...` | 401 |
-| Signed in, no purchase | "This event is locked" with the price and "Buy access". No video, poll or ads | 402 |
+| Signed in, no purchase | "This event is locked" with the product name, the price and "Buy access". No video, poll or ads | 402 |
 | Signed in, with a purchase | The video and its overlays | 200 |
 | Admin | The video and its overlays (staff never pay) | 200 |
 

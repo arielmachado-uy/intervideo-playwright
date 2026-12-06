@@ -38,6 +38,7 @@ label { display: block; margin: .75rem 0 .25rem; }
 .purchase-status { padding: .6rem 1rem; background: #1f5133; border-radius: 8px; margin-bottom: 1rem; }
 .paywall { max-width: 520px; margin: 0 auto; padding: 2rem 1.25rem; }
 .paywall h2 { margin-top: 0; }
+.paywall .product { font-weight: 600; }
 .checkout fieldset { border: 1px solid #3a4150; border-radius: 8px; margin: 0 0 1rem; padding: .25rem 1rem 1rem; }
 .checkout legend { padding: 0 .4rem; font-weight: 600; }
 .checkout select { font: inherit; padding: .5rem; border-radius: 6px; border: 1px solid #3a4150; background: #11141a; color: inherit; width: 100%; }

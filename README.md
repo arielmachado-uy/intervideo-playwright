@@ -66,7 +66,7 @@ There is no sign-up: only these two work. Anything else returns "Invalid email o
 │   ├── support/appConfig.ts  ← schema for GET /api/config (liveAt)
 │   ├── pages/                ← page objects (WatchPage, AdminPage): locators and actions, no assertions
 │   ├── fixtures/index.ts     ← test.extend: page objects, unique eventId (with cleanup), polls, pollsApi, ads, adsApi, paywalls, liveAt
-│   ├── ui/                   ← watch.spec.ts (@smoke), admin-polls.spec.ts, admin-ads.spec.ts, poll-overlay-network.spec.ts, paywall.spec.ts
+│   ├── ui/                   ← watch.spec.ts (@smoke), admin-polls.spec.ts, admin-ads.spec.ts, poll-overlay-network.spec.ts, paywall.spec.ts, admin-paywall.spec.ts
 │   ├── api/                  ← polls.spec.ts, ads.spec.ts (@api): own project, no browser
 │   ├── realtime/             ← poll-overlay-ws.spec.ts (@realtime): routeWebSocket
 │   └── video/                ← countdown (page.clock), playback, shop-this-look (seek), watch-visual (screenshot)
@@ -130,7 +130,7 @@ Node + Express 5 + `ws`, vanilla HTML and JS with no frameworks, in-memory data.
 |---|---|---|
 | `/login` | anyone | Email and Password with `<label>`, "Sign in" button, error with `role="alert"` |
 | `/watch/:eventId` | signed in | Video, countdown, poll, "Shop this look", viewer count. `/watch/demo` is the default, and it is behind a paywall |
-| `/admin` | admin | Create a poll (question + dynamic options), list with Start / Close / Delete. Create a shopping ad (product, price, link, second), list with Delete |
+| `/admin` | admin | Create a poll (question + dynamic options), list with Start / Close / Delete. Create a shopping ad (product, price, link, second), list with Delete. Set the paywall of an event (product name, price) with a "Paywall saved" message, list with Delete |
 
 Without a session, every page redirects to `/login?next=...`. A viewer on `/admin` gets a 403.
 
@@ -143,7 +143,7 @@ Without a session, every page redirects to `/login?next=...`. A viewer on `/admi
 | Poll overlay | `<section aria-label="Poll">`. States: loading, empty ("No active polls"), error ("Something went wrong" with `role="alert"` and "Try again"), question with buttons, results | `page.route`, empty and error states |
 | "Shop this look" overlay | `<aside aria-label="Shop this look">` with the ads the admin created (`GET /api/ads`). Shows the latest ad whose `showAt` the video has reached (`timeupdate` event) | Seek vs clock, data through the API |
 | Viewer count | `data-testid="viewer-count"`, **deliberately without an accessible name** | When `getByTestId` is the right choice |
-| Paywall + fake checkout | `<section aria-label="Paywall">` with "Buy access", then `<form aria-label="Checkout">` (card, name, billing address). Only on events with a paywall, for a viewer who has not bought them | Entitlements per user state: signed out, no purchase, purchased; persistence across reload and sign-in |
+| Paywall + fake checkout | `<section aria-label="Paywall">` with the product name, the price and "Buy access", then `<form aria-label="Checkout">` (card, name, billing address). Only on events with a paywall, for a viewer who has not bought them | Entitlements per user state: signed out, no purchase, purchased; persistence across reload and sign-in |
 
 ### REST API
 
@@ -163,6 +163,7 @@ JSON, `sid` cookie session (httpOnly). Errors are shaped `{ "error": "message" }
 | POST | `/api/ads` | admin |
 | DELETE | `/api/ads/:id` | admin |
 | GET | `/api/events/:eventId/access` | user |
+| GET | `/api/paywalls` | admin |
 | PUT, DELETE | `/api/events/:eventId/paywall` | admin |
 | POST | `/api/events/:eventId/purchases` (checkout form) | user |
 | GET | `/media/:eventId/video.webm` (the video file) | user, and a purchase if the event has a paywall |
@@ -502,7 +503,7 @@ Mutant: the poll moves to the left (`.poll { left: … }`). Fails with `2132 pix
 | Network and API | ✅ `page.route` (500, `times`), `waitForResponse` with its own timeout, API tests (zod, 400–409, parameterized), `routeWebSocket` (push, reconnection, race), shopping ads API (`javascript:` → 400, UI → API verification) | Push ads over WS (`ad_created`): today they show after a reload |
 | Time and video | ✅ `page.clock` (`install` + `pauseAt` + `runFor`, `setFixedTime`), play + relative `currentTime`, seek vs clock (4.9/5 edges) with ads created through the API, ad sequence, `toHaveScreenshot` with `mask` + `stylePath` | Linux baselines for CI (the visual test runs locally only today) |
 | Debugging | Expired session, console badge, `slow-votes` hidden by `waitForResponse`, fetch vs WS race (real bug fixed), screenshot option ignored without `tsc` | "Bug, test or environment?" exercises for each injectable bug |
-| Paywall | Paywall per event, fake checkout, `paywall-leak` bug. `paywalls` fixture (adds a paywall to the test's event, removes it with its purchases). Viewer without a purchase: paywall on the page and 402 on the video file | Purchase unlocks the video; it survives reload and sign-in; declined card and checkout errors; signed out |
+| Paywall | Paywall per event, fake checkout, `paywall-leak` bug. "Set paywall" panel in the admin. `paywalls` fixture (adds a paywall to the test's event; the `eventId` fixture removes it with its purchases, also when it was saved through the UI). Admin saves a name and a price and they survive a reload. Viewer without a purchase: paywall on the page and 402 on the video file | Signed-out visitor; purchase unlocks the video and survives a reload; declined card |
 | Config and CI | `baseURL`, projects, retries/`forbidOnly`, `webServer`, GitHub Actions with the `github` reporter | `junit`, `video: 'retain-on-failure'`, sharding with `merge-reports`, ESLint in CI |
 
 **Common traps this app exposes:**

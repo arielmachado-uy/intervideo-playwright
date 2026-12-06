@@ -208,8 +208,9 @@ function showCheckout(open) {
   if (!open) checkoutForm.reset();
 }
 
-function showPaywall({ price }) {
+function showPaywall({ name, price }) {
   const amount = formatPrice(price);
+  document.getElementById('paywall-name').textContent = name;
   document.getElementById('paywall-price').textContent = `Unlock the full event for ${amount}.`;
   payButton.textContent = `Pay ${amount}`;
   paywall.classList.remove('hidden');

@@ -3,7 +3,7 @@ import { test, expect } from '../fixtures';
 // Runs as the viewer (the project's default storageState): signed in, with no purchases.
 test.describe('Paywall', () => {
   test('a signed-in viewer without a purchase sees the paywall and cannot load the video', async ({ watchPage, paywalls, request, eventId }) => {
-    await paywalls.add({ price: 12.5 });
+    await paywalls.add({ name: 'Full event access', price: 12.5 });
 
     await watchPage.goto(eventId);
 

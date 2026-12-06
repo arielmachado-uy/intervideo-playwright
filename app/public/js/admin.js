@@ -131,9 +131,59 @@ adList.addEventListener('click', async (event) => {
   }
 });
 
+// ---------- Paywalls ----------
+const paywallForm = document.getElementById('paywall-form');
+const paywallSetError = document.getElementById('paywall-set-error');
+const paywallSaved = document.getElementById('paywall-saved');
+const paywallList = document.getElementById('paywall-list');
+const paywallsEmpty = document.getElementById('paywalls-empty');
+const paywallListError = document.getElementById('paywall-list-error');
+
+paywallForm.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  showAlert(paywallSetError, '');
+  paywallSaved.classList.add('hidden');
+  try {
+    await api('PUT', `/api/events/${encodeURIComponent(paywallForm.eventId.value)}/paywall`, {
+      name: paywallForm.name.value,
+      price: paywallForm.price.valueAsNumber,
+    });
+    paywallForm.name.value = '';
+    paywallForm.price.value = '';
+    await loadPaywalls();
+    paywallSaved.classList.remove('hidden');
+  } catch (err) {
+    showAlert(paywallSetError, err.message);
+  }
+});
+
+async function loadPaywalls() {
+  const { paywalls } = await api('GET', '/api/paywalls');
+  paywallsEmpty.classList.toggle('hidden', paywalls.length > 0);
+  paywallList.innerHTML = paywalls.map((p) => `
+    <li data-event-id="${escapeHtml(p.eventId)}">
+      <span class="q">${escapeHtml(p.name)} · ${formatPrice(p.price)}</span>
+      <span class="event">${escapeHtml(p.eventId)}</span>
+      <button type="button" data-action="delete-paywall">Delete</button>
+    </li>`).join('');
+}
+
+paywallList.addEventListener('click', async (event) => {
+  const button = event.target.closest('button[data-action="delete-paywall"]');
+  if (!button) return;
+  showAlert(paywallListError, '');
+  paywallSaved.classList.add('hidden');
+  try {
+    await api('DELETE', `/api/events/${encodeURIComponent(button.closest('li').dataset.eventId)}/paywall`);
+    await loadPaywalls();
+  } catch (err) {
+    showAlert(paywallListError, err.message);
+  }
+});
+
 // ---------- Boot ----------
 (async () => {
   await renderTopbar();
   resetForm();
-  await Promise.all([loadPolls(), loadAds()]);
+  await Promise.all([loadPolls(), loadAds(), loadPaywalls()]);
 })();

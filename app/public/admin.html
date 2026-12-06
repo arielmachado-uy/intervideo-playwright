@@ -61,6 +61,31 @@
       <ul class="poll-list" aria-labelledby="ads-heading" id="ad-list"></ul>
       <p role="alert" id="ad-list-error" class="hidden"></p>
     </section>
+
+    <section class="panel" aria-labelledby="paywall-set-heading">
+      <h2 id="paywall-set-heading">Set paywall</h2>
+      <!-- One paywall per event: saving again for the same event replaces its name and price. -->
+      <form id="paywall-form" novalidate>
+        <label for="paywall-event-id">Event ID</label>
+        <input id="paywall-event-id" name="eventId" value="demo">
+        <label for="paywall-name">Product name</label>
+        <input id="paywall-name" name="name">
+        <label for="paywall-price">Price (USD)</label>
+        <input id="paywall-price" name="price" type="number" min="0.01" step="0.01">
+        <p role="alert" id="paywall-set-error" class="hidden"></p>
+        <p role="status" id="paywall-saved" class="hidden">Paywall saved</p>
+        <div class="actions">
+          <button type="submit" class="primary">Save paywall</button>
+        </div>
+      </form>
+    </section>
+
+    <section class="panel" aria-labelledby="paywalls-heading">
+      <h2 id="paywalls-heading">Paywalls</h2>
+      <p id="paywalls-empty" class="hidden">No paywalls yet</p>
+      <ul class="poll-list" aria-labelledby="paywalls-heading" id="paywall-list"></ul>
+      <p role="alert" id="paywall-list-error" class="hidden"></p>
+    </section>
   </main>
   <script src="/js/common.js"></script>
   <script src="/js/admin.js"></script>

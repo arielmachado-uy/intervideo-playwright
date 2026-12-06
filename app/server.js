@@ -161,6 +161,10 @@ app.get('/api/events/:eventId/access', requireApiAuth, route((req, res) => {
   res.json(store.getAccess(req.params.eventId, req.user));
 }));
 
+app.get('/api/paywalls', requireApiAdmin, route((_req, res) => {
+  res.json({ paywalls: store.listPaywalls() });
+}));
+
 app.put('/api/events/:eventId/paywall', requireApiAdmin, route((req, res) => {
   res.json({ paywall: store.setPaywall(req.params.eventId, req.body ?? {}) });
 }));
