@@ -192,6 +192,7 @@ function connectRealtime() {
 // ---------- Paywall + fake checkout ----------
 // The page only decides what to draw. The server is what protects the video: it answers 402 on
 // /media/:eventId/video.webm until the user has a purchase for the event.
+let currentUser = null; // null until boot; stays null for a visitor who is not signed in
 const player = document.getElementById('player');
 const paywall = document.getElementById('paywall');
 const buyButton = document.getElementById('paywall-buy');
@@ -217,7 +218,8 @@ function showPaywall({ name, price }) {
   player.dataset.access = 'locked';
 }
 
-buyButton.addEventListener('click', () => showCheckout(true));
+// Buying needs an account: a visitor signs in first and comes back to this event.
+buyButton.addEventListener('click', () => (currentUser ? showCheckout(true) : location.assign(loginUrl())));
 document.getElementById('checkout-cancel').addEventListener('click', () => showCheckout(false));
 
 checkoutForm.addEventListener('submit', async (event) => {
@@ -256,15 +258,18 @@ async function startContent() {
   setupVideo();
   let access;
   try {
-    await renderTopbar();
+    currentUser = await renderTopbar();
     const config = await api('GET', '/api/config');
     bugs = config.bugs;
     startCountdown(config.liveAt);
     access = await api('GET', `/api/events/${encodeURIComponent(eventId)}/access`);
   } catch {
-    location.assign(`/login?next=${encodeURIComponent(location.pathname)}`);
+    location.assign(loginUrl());
     return;
   }
-  if (!access.hasAccess) return showPaywall(access.paywall);
-  await startContent();
+  if (access.hasAccess) return startContent();
+  // The paywall is public, so a visitor sees what the event costs before signing in.
+  if (access.paywall) return showPaywall(access.paywall);
+  // A free event still needs an account (polls and votes belong to a user).
+  location.assign(loginUrl());
 })();

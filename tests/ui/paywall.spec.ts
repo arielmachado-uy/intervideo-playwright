@@ -23,3 +23,27 @@ test.describe('Paywall', () => {
     });
   });
 });
+
+test.describe('Paywall: visitor without a session', () => {
+  // Empty storageState: no cookie, for the page and for `request` alike.
+  test.use({ storageState: { cookies: [], origins: [] } });
+
+  test('an anonymous visitor sees the paywall instead of the player', async ({ watchPage, paywalls, request, eventId }) => {
+    await paywalls.add({ name: 'Championship final', price: 14.99 });
+
+    await watchPage.goto(eventId);
+
+    await test.step('the paywall shows the product, its price and the buy button', async () => {
+      await expect(watchPage.paywallProductName).toHaveText('Championship final');
+      await expect(watchPage.paywallOffer).toHaveText('Unlock the full event for $14.99.');
+      await expect(watchPage.buyAccessButton).toBeVisible();
+    });
+
+    await test.step('the player is not there', async () => {
+      await expect(watchPage.video).toBeHidden();
+      // 401, not 402: without a session the file asks who you are before asking for a purchase.
+      const videoFile = await request.get(`/media/${eventId}/video.webm`);
+      expect(videoFile.status(), 'the video file should require a session').toBe(401);
+    });
+  });
+});

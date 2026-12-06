@@ -129,10 +129,10 @@ Node + Express 5 + `ws`, vanilla HTML and JS with no frameworks, in-memory data.
 | Path | Who | What it has |
 |---|---|---|
 | `/login` | anyone | Email and Password with `<label>`, "Sign in" button, error with `role="alert"` |
-| `/watch/:eventId` | signed in | Video, countdown, poll, "Shop this look", viewer count. `/watch/demo` is the default, and it is behind a paywall |
+| `/watch/:eventId` | public page, signed in to watch | Video, countdown, poll, "Shop this look", viewer count. `/watch/demo` is the default, and it is behind a paywall |
 | `/admin` | admin | Create a poll (question + dynamic options), list with Start / Close / Delete. Create a shopping ad (product, price, link, second), list with Delete. Set the paywall of an event (product name, price) with a "Paywall saved" message, list with Delete |
 
-Without a session, every page redirects to `/login?next=...`. A viewer on `/admin` gets a 403.
+Without a session, `/admin` redirects to `/login?next=...`. `/watch/:eventId` is public: a visitor sees the paywall of the event (and "Buy access" sends them to sign in), or goes to `/login?next=...` if the event is free. A viewer on `/admin` gets a 403.
 
 ### What is on `/watch/:eventId` and what each piece is for
 
@@ -152,7 +152,8 @@ JSON, `sid` cookie session (httpOnly). Errors are shaped `{ "error": "message" }
 | Method | Path | Auth |
 |---|---|---|
 | POST | `/api/login`, `/api/logout` | – |
-| GET | `/api/me`, `/api/config` | user |
+| GET | `/api/me` | user |
+| GET | `/api/config` | – |
 | GET | `/api/polls`, `/api/polls/active?eventId=` | user |
 | POST | `/api/polls` | admin |
 | POST | `/api/polls/:id/start`, `/api/polls/:id/close` | admin |
@@ -162,7 +163,7 @@ JSON, `sid` cookie session (httpOnly). Errors are shaped `{ "error": "message" }
 | GET | `/api/ads?eventId=` | user |
 | POST | `/api/ads` | admin |
 | DELETE | `/api/ads/:id` | admin |
-| GET | `/api/events/:eventId/access` | user |
+| GET | `/api/events/:eventId/access` | – (`hasAccess` is false without a session) |
 | GET | `/api/paywalls` | admin |
 | PUT, DELETE | `/api/events/:eventId/paywall` | admin |
 | POST | `/api/events/:eventId/purchases` (checkout form) | user |
@@ -213,7 +214,7 @@ Known problem: `MediaRecorder` webm files come out **without a duration (`durati
 - **API with curl**: good and bad sign-in, 401, 403, the three kinds of 400, 409 on the second vote, reset, results and the redirect to `/login?next=`.
 - **UI with a throwaway script** (outside the repo): sign-in error, empty state, countdown, `poll_started`, vote, `results_updated`, `viewer_count` from 1 to 2, `poll_closed`, overlay on seek.
 - **Paywall with curl**: 401 and 402 on the video file, each validation error, the declined card, 201 and then 409 on a second purchase, 200 and 206 (Range) on the file after buying, still 200 after signing in again, 403 for a viewer setting a paywall.
-- **Paywall in the browser** (throwaway script): signed out goes to `/login`; a viewer sees the paywall and no video; a declined card keeps it locked; a valid card unlocks it, and it stays unlocked after a reload and after signing out and in.
+- **Paywall in the browser** (throwaway script): signed out saw `/login` at the time (the watch page is public since, see the signed-out test); a viewer sees the paywall and no video; a declined card keeps it locked; a valid card unlocks it, and it stays unlocked after a reload and after signing out and in.
 - **Bugs**: second vote returning 201, duplicated button (count = 2), "intercepts pointer events", vote taking 8.1 s, the UI stuck at 3 votes while the API has 4, "Video unavailable".
 
 ### Try it by hand
@@ -503,7 +504,7 @@ Mutant: the poll moves to the left (`.poll { left: … }`). Fails with `2132 pix
 | Network and API | ✅ `page.route` (500, `times`), `waitForResponse` with its own timeout, API tests (zod, 400–409, parameterized), `routeWebSocket` (push, reconnection, race), shopping ads API (`javascript:` → 400, UI → API verification) | Push ads over WS (`ad_created`): today they show after a reload |
 | Time and video | ✅ `page.clock` (`install` + `pauseAt` + `runFor`, `setFixedTime`), play + relative `currentTime`, seek vs clock (4.9/5 edges) with ads created through the API, ad sequence, `toHaveScreenshot` with `mask` + `stylePath` | Linux baselines for CI (the visual test runs locally only today) |
 | Debugging | Expired session, console badge, `slow-votes` hidden by `waitForResponse`, fetch vs WS race (real bug fixed), screenshot option ignored without `tsc` | "Bug, test or environment?" exercises for each injectable bug |
-| Paywall | Paywall per event, fake checkout, `paywall-leak` bug. "Set paywall" panel in the admin. `paywalls` fixture (adds a paywall to the test's event; the `eventId` fixture removes it with its purchases, also when it was saved through the UI). Admin saves a name and a price and they survive a reload. Viewer without a purchase: paywall on the page and 402 on the video file | Signed-out visitor; purchase unlocks the video and survives a reload; declined card |
+| Paywall | Paywall per event, fake checkout, `paywall-leak` bug. "Set paywall" panel in the admin. `paywalls` fixture (adds a paywall to the test's event; the `eventId` fixture removes it with its purchases, also when it was saved through the UI). Admin saves a name and a price and they survive a reload. Viewer without a purchase: paywall on the page and 402 on the video file. Signed-out visitor: paywall with product, price and "Buy access", no player, 401 on the video file | Purchase unlocks the video and survives a reload; declined card |
 | Config and CI | `baseURL`, projects, retries/`forbidOnly`, `webServer`, GitHub Actions with the `github` reporter | `junit`, `video: 'retain-on-failure'`, sharding with `merge-reports`, ESLint in CI |
 
 **Common traps this app exposes:**

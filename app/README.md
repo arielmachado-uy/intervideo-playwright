@@ -24,10 +24,10 @@ Defined in `.env` (see `.env.example`):
 | Path | Who | What |
 |---|---|---|
 | `/login` | anyone | Email + password, "Sign in", error with `role="alert"` |
-| `/watch/:eventId` | logged in | Video, live countdown, poll overlay, "Shop this look" overlay, viewer count. `/watch/demo` is the default event, and it is behind a paywall (see [Paywall](#paywall)). |
+| `/watch/:eventId` | public | For a signed-in user: video, live countdown, poll overlay, "Shop this look" overlay, viewer count. `/watch/demo` is the default event, and it is behind a paywall (see [Paywall](#paywall)). |
 | `/admin` | admin | Create poll, list polls with Start / Close / Delete; create shopping ad, list ads with Delete; set the paywall of an event (product name + price), list paywalls with Delete |
 
-Unauthenticated page requests redirect to `/login?next=...`. A viewer on `/admin` gets a 403 page.
+Without a session, `/admin` redirects to `/login?next=...`. `/watch/:eventId` is served to anyone: a visitor sees the paywall of the event, or is sent to `/login?next=...` by the page when the event is free. A viewer on `/admin` gets a 403 page.
 
 ## Events (rooms)
 
@@ -43,7 +43,7 @@ JSON in/out, session cookie `sid` (httpOnly). Errors are `{ "error": "message" }
 | POST | `/api/login` | – | `{ email, password }` → 200 `{ user }` + cookie, 401 if invalid |
 | POST | `/api/logout` | – | 204 |
 | GET | `/api/me` | user | `{ user }` |
-| GET | `/api/config` | user | `{ liveAt, bugs }` |
+| GET | `/api/config` | – | `{ liveAt, bugs }` |
 | GET | `/api/polls?eventId=` | user | `{ polls }` (filter optional) |
 | GET | `/api/polls/active?eventId=demo` | user | `{ poll \| null, myVote \| null }` |
 | POST | `/api/polls` | admin | `{ question, options[], eventId? }` → 201 `{ poll }` (status `draft`) |
@@ -55,7 +55,7 @@ JSON in/out, session cookie `sid` (httpOnly). Errors are `{ "error": "message" }
 | GET | `/api/ads?eventId=` | user | `{ ads }` (filter optional) |
 | POST | `/api/ads` | admin | `{ product, price, url, showAt, eventId? }` → 201 `{ ad }`. `showAt` = video second the ad appears |
 | DELETE | `/api/ads/:id` | admin | 204 |
-| GET | `/api/events/:eventId/access` | user | `{ eventId, paywall: { eventId, name, price, currency } \| null, purchase \| null, hasAccess }` |
+| GET | `/api/events/:eventId/access` | – | Without a session `hasAccess` is false and `purchase` is null. `{ eventId, paywall: { eventId, name, price, currency } \| null, purchase \| null, hasAccess }` |
 | GET | `/api/paywalls` | admin | `{ paywalls }` of every event |
 | PUT | `/api/events/:eventId/paywall` | admin | `{ name, price }` → 200 `{ paywall }`. Puts the event behind a paywall, or replaces its product name and price. 400 if the name is empty or the price is not a positive number |
 | DELETE | `/api/events/:eventId/paywall` | admin | 204. Removes the paywall and every purchase of the event. 404 if the event has none |
@@ -78,7 +78,7 @@ event, so two tests running in parallel never share a purchase.
 
 | Who | `/watch/:eventId` on an event with a paywall | `/media/:eventId/video.webm` |
 |---|---|---|
-| Not signed in | Redirect to `/login?next=...` | 401 |
+| Not signed in | "This event is locked" with the product name and the price. "Buy access" goes to `/login?next=...`: buying needs an account | 401 |
 | Signed in, no purchase | "This event is locked" with the product name, the price and "Buy access". No video, poll or ads | 402 |
 | Signed in, with a purchase | The video and its overlays | 200 |
 | Admin | The video and its overlays (staff never pay) | 200 |

@@ -215,15 +215,16 @@ function deletePaywall(eventId) {
   }
 }
 
-// Admins are staff: they always get in. Everyone else needs a purchase when the event has a paywall.
+// Nobody gets in without a session. Admins are staff: they always get in. Everyone else needs a
+// purchase when the event has a paywall. `user` is null for a visitor who is not signed in.
 function getAccess(eventId, user) {
   const paywall = getPaywall(eventId);
-  const purchase = purchases.get(purchaseKey(eventId, user.email)) ?? null;
+  const purchase = (user && purchases.get(purchaseKey(eventId, user.email))) ?? null;
   return {
     eventId,
     paywall,
     purchase,
-    hasAccess: !paywall || user.role === 'admin' || Boolean(purchase),
+    hasAccess: Boolean(user) && (!paywall || user.role === 'admin' || Boolean(purchase)),
   };
 }
 

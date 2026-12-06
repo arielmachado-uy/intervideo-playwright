@@ -58,7 +58,8 @@ app.get('/media/:eventId/video.webm', (req, res) => {
 // ---------- Pages ----------
 app.get('/', (req, res) => res.redirect(req.user?.role === 'admin' ? '/admin' : '/watch/demo'));
 app.get('/login', (_req, res) => res.sendFile(path.join(PUBLIC, 'login.html')));
-app.get('/watch/:eventId', requirePageAuth, (_req, res) => res.sendFile(path.join(PUBLIC, 'watch.html')));
+// Public: a visitor without a session sees the paywall of the event. The video file is not public.
+app.get('/watch/:eventId', (_req, res) => res.sendFile(path.join(PUBLIC, 'watch.html')));
 app.get('/admin', requirePageAuth, (req, res) => {
   if (req.user.role !== 'admin') return res.status(403).sendFile(path.join(PUBLIC, 'forbidden.html'));
   res.sendFile(path.join(PUBLIC, 'admin.html'));
@@ -84,7 +85,8 @@ app.post('/api/logout', (req, res) => {
 
 app.get('/api/me', requireApiAuth, (req, res) => res.json({ user: req.user }));
 
-app.get('/api/config', requireApiAuth, (_req, res) =>
+// Public: the watch page needs it before anyone signs in.
+app.get('/api/config', (_req, res) =>
   res.json({ liveAt: config.LIVE_AT.toISOString(), bugs: config.activeBugs }),
 );
 
@@ -157,7 +159,8 @@ app.delete('/api/ads/:id', requireApiAdmin, route((req, res) => {
 }));
 
 // ---------- API: paywall and purchases ----------
-app.get('/api/events/:eventId/access', requireApiAuth, route((req, res) => {
+// Public: without a session it answers hasAccess false, with the paywall to show (if any).
+app.get('/api/events/:eventId/access', route((req, res) => {
   res.json(store.getAccess(req.params.eventId, req.user));
 }));
 

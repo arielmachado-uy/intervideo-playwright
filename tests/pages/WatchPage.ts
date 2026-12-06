@@ -10,6 +10,7 @@ export class WatchPage {
   readonly shopOverlayAnyState: Locator;
   readonly paywall: Locator;
   readonly paywallHeading: Locator;
+  readonly paywallProductName: Locator;
   readonly paywallOffer: Locator;
   readonly buyAccessButton: Locator;
 
@@ -27,6 +28,8 @@ export class WatchPage {
     // Shown instead of the video when the event has a paywall and the user has not bought it.
     this.paywall = page.getByRole('region', { name: 'Paywall' });
     this.paywallHeading = this.paywall.getByRole('heading', { name: 'This event is locked' });
+    // The name is whatever the admin typed, so there is no fixed text or role to find it by.
+    this.paywallProductName = this.paywall.getByTestId('paywall-product-name');
     // Substring on purpose: the price that follows belongs to the event, so the test asserts it.
     this.paywallOffer = this.paywall.getByText('Unlock the full event for $');
     this.buyAccessButton = this.paywall.getByRole('button', { name: 'Buy access' });
