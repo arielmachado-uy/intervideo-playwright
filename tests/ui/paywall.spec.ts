@@ -1,4 +1,5 @@
 import { test, expect } from '../fixtures';
+import { validCheckout } from '../support/checkout';
 
 // Runs as the viewer (the project's default storageState): signed in, with no purchases.
 test.describe('Paywall', () => {
@@ -20,6 +21,35 @@ test.describe('Paywall', () => {
       // `request` carries the same viewer session as the page.
       const videoFile = await request.get(`/media/${eventId}/video.webm`);
       expect(videoFile.status(), 'the video file should require a purchase').toBe(402);
+    });
+  });
+
+  test('a viewer who buys with a valid card can watch the video, also after a reload', async ({ watchPage, paywalls, eventId }) => {
+    // The viewer account is shared, but a purchase belongs to one event: on this test's own event
+    // the viewer has never bought anything. The `eventId` fixture removes the purchase afterwards.
+    await paywalls.add({ name: 'Championship final', price: 14.99 });
+    await watchPage.goto(eventId);
+
+    await test.step('pay with the 4242 test card', async () => {
+      await watchPage.buyAccess(validCheckout);
+
+      await expect(watchPage.purchaseConfirmation).toBeVisible();
+    });
+
+    await test.step('the video replaces the paywall', async () => {
+      await expect(watchPage.paywall).toBeHidden();
+      await expect(watchPage.video).toBeVisible();
+      // Visible is not enough: the element shows even when the file is refused. Metadata only
+      // loads when the server serves the file to this user.
+      await expect.poll(() => watchPage.videoReadyState(), { message: 'the video file should load' }).toBeGreaterThanOrEqual(1);
+    });
+
+    await test.step('the purchase is still there after a reload', async () => {
+      await watchPage.page.reload();
+
+      await expect(watchPage.video).toBeVisible();
+      await expect(watchPage.paywall).toBeHidden();
+      await expect.poll(() => watchPage.videoReadyState(), { message: 'the video file should load after the reload' }).toBeGreaterThanOrEqual(1);
     });
   });
 });

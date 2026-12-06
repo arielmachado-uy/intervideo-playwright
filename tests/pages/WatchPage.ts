@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page } from '@playwright/test';
+import type { CheckoutDetails } from '../support/checkout';
 
 // Exposes locators and actions only. Assertions belong in the tests.
 export class WatchPage {
@@ -13,6 +14,9 @@ export class WatchPage {
   readonly paywallProductName: Locator;
   readonly paywallOffer: Locator;
   readonly buyAccessButton: Locator;
+  readonly checkoutForm: Locator;
+  readonly payButton: Locator;
+  readonly purchaseConfirmation: Locator;
 
   constructor(readonly page: Page) {
     // <video> has no ARIA role, so CSS is the legitimate last resort here.
@@ -33,6 +37,13 @@ export class WatchPage {
     // Substring on purpose: the price that follows belongs to the event, so the test asserts it.
     this.paywallOffer = this.paywall.getByText('Unlock the full event for $');
     this.buyAccessButton = this.paywall.getByRole('button', { name: 'Buy access' });
+    // The checkout is a form in the same page (no iframe), opened by "Buy access".
+    this.checkoutForm = page.getByRole('form', { name: 'Checkout' });
+    // The button reads "Pay $12.50": the amount changes with the event, the verb does not.
+    this.payButton = this.checkoutForm.getByRole('button', { name: 'Pay' });
+    // The text is in the HTML from the start, hidden until the payment goes through: tests assert
+    // that it is visible, not what it says.
+    this.purchaseConfirmation = page.getByText('Payment successful. Enjoy the event!');
   }
 
   async goto(eventId = 'demo') {
@@ -79,6 +90,20 @@ export class WatchPage {
   /** Clicking the video toggles playback, as a user would; verified in Chrome, Firefox and WebKit. */
   async playVideo() {
     await this.video.click();
+  }
+
+  /** Opens the checkout, fills every field and pays. What happens next is for the test to assert. */
+  async buyAccess(details: CheckoutDetails) {
+    await this.buyAccessButton.click();
+    await this.checkoutForm.getByLabel('Name on card').fill(details.nameOnCard);
+    await this.checkoutForm.getByLabel('Card number').fill(details.cardNumber);
+    await this.checkoutForm.getByLabel('Expiry date').fill(details.expiry);
+    await this.checkoutForm.getByLabel('CVC').fill(details.cvc);
+    await this.checkoutForm.getByLabel('Address').fill(details.address);
+    await this.checkoutForm.getByLabel('City').fill(details.city);
+    await this.checkoutForm.getByLabel('Postal code').fill(details.postalCode);
+    await this.checkoutForm.getByLabel('Country').selectOption(details.country);
+    await this.payButton.click();
   }
 
   pollOption(name: string): Locator {
